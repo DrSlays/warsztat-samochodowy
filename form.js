@@ -1,22 +1,13 @@
-const navToggle = document.querySelector(".nav-toggle");
-const navMenu = document.querySelector(".site-nav ul");
-
-if (!navToggle || !navMenu) {
-    console.error("Не нашёл кнопку или меню. Проверьте HTML.");
-} else {
-    navToggle.addEventListener("click", function() {
-        navMenu.classList.toggle("open");
-    });
-}
-
 // ========================================
-// ВАЛИДАЦИЯ ФОРМЫ ЗАПИСИ
+// ВАЛИДАЦИЯ ФОРМЫ (подключается ТОЛЬКО на kontakt.html)
 // ========================================
 
 const bookingForm = document.querySelector("#booking-form");
 
-bookingForm.addEventListener("submit", function(event) {
-    event.preventDefault();
+if (bookingForm) {
+    bookingForm.addEventListener("submit", function(event) {
+        event.preventDefault();
+
 
     // 1. Находим все поля
     const nameInput  = document.querySelector("#client-name");
@@ -72,4 +63,5 @@ bookingForm.addEventListener("submit", function(event) {
         success.classList.add("visible");
         bookingForm.reset();
     }
-});
+    });
+}
