@@ -1,0 +1,110 @@
+<!DOCTYPE html> 
+<html lang="pl">
+
+    <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="stylesheet" href="style.css">
+    <title>AutoSerwis Kowalski – Kontakt</title>
+    </head>
+
+    <body>
+
+            <!-- Меню навигации -->
+             
+            <header class="site-header">
+                <h1>AutoSerwis Kowalski</h1>
+                <p class="tagline">Twój warsztat samochodowy w mieście</p>
+             </header>
+
+             <nav class="site-nav">
+                <button class="nav-toggle" aria-label="Menu">☰</button>
+
+                <ul>
+                    <li><a href="index.html">Strona główna</a></li>
+                    <li><a href="offerta.html">Oferta usług</a></li>
+                    <li><a href="cennik.html">Cennik</a></li>
+                    <li><a href="galeria.html">Galeria</a></li>
+                    <li><a href="kontakt.html">Kontakt</a></li>
+                </ul>
+             </nav>
+
+             <!-- Основное содержимое -->
+        
+        <main>
+            <section>
+                <h2>Kontakt</h2>
+
+                <h3>Dane kontaktowe</h3>
+                <p class="site-nav">
+                    AutoSerwis Kowalski<br>
+                    ul. Warsztatowa 12<br>
+                    00-001 Miasto
+                </p>
+
+                <p class="site-nav">Telefon: <strong>+48 123 456 789</strong></p>
+                <p class="site-nav">E-mail: <a href="mailto:kontakt@autoserwis.pl">kontakt@autoserwis.pl</a></p>
+
+                <h3>Godziny otwarcia</h3>
+                <ul>
+                    <li>Poniedziałek – Piątek: 8:00 – 18:00</li>
+                    <li>Sobota: 9:00 – 14:00</li>
+                    <li>Niedziela: nieczynne</li>
+                </ul>
+
+                <p class="site-nav"><em>(Tu pojawi się formularz kontaktowy – dodamy go później.)</em></p>
+            </section>
+
+            <section>
+                <h2>Umów wizytę</h2>
+                <p>Wypełnij formularz, a skontaktujemy się z Tobą w ciągu 24 godzin.</p>
+
+                <form id="booking-form" class="booking-form" novalidate>
+
+                    <div class="form-group">
+                        <label for="client-name">Imię i nazwisko</label>
+                        <input type="text" id="client-name" name="client-name" placeholder="Jan Kowalski">
+                        <span class="error" id="error-name"></span>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="client-email">E-mail</label>
+                        <input type="email" id="client-email" name="client-email" placeholder="jan@przyklad.pl">
+                        <span class="error" id="error-email"></span>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="client-phone">Telefon</label>
+                        <input type="tel" id="client-phone" name="client-phone" placeholder="+48 123 456 789">
+                        <span class="error" id="error-phone"></span>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="visit-date">Data wizyty</label>
+                        <input type="date" id="visit-date" name="visit-date">
+                        <span class="error" id="error-date"></span>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="description">Opis usterki</label>
+                        <textarea id="description" name="description" rows="4" placeholder="Krótki opis problemu..."></textarea>
+                    </div>
+
+                    <button type="submit" class="btn-submit">Wyślij zgłoszenie</button>
+
+                    <p class="success-message" id="success-message">Dziękujemy! Skontaktujemy się z Tobą.</p>
+
+                </form>
+            </section>
+        </main>
+
+            <!-- Подвал -->
+            <footer> 
+                <p class="site-nav">&copy; 2024 AutoSerwis Kowalski. Wszelkie prawa zastrzeżone</p>
+            </footer>
+
+        
+            <script src="script.js"></script>
+    </body>
+
+</html>

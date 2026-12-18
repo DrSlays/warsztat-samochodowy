@@ -1,0 +1,312 @@
+/* ========================================
+   ОБЩИЕ НАСТРОЙКИ
+   ======================================== */
+
+/* "*" — это универсальный селектор: "ко ВСЕМ элементам на странице".
+   Убираем у браузера стандартные внешние отступы — так проще контролировать вёрстку.
+   box-sizing: border-box — очень важное правило, объясню ниже. */
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+/* Стили для всего <body> (всё видимое содержимое) */
+body {
+    font-family: Arial, Helvetica, sans-serif;
+    color: #006eff;
+    background-color: #f4f4f4;
+    line-height: 1.6;
+}
+
+/* ========================================
+   ШАПКА
+   ======================================== */
+
+.site-header {
+    background-color: #1a1a2e;
+    color: #ffffff;
+    padding: 30px 20px;
+    text-align: center;
+}
+
+.site-header h1 {
+    font-size: 36px;
+    margin-bottom: 10px;
+}
+
+.tagline {
+    font-size: 16px;
+    color: #b0b0c0;
+}
+
+/* ========================================
+   МЕНЮ НАВИГАЦИИ
+   ======================================== */
+
+.site-nav {
+    background-color: #16213e;
+    padding: 15px 20px;
+    text-align: center;
+}
+
+.site-nav ul {
+    list-style: none;
+}
+
+/* Кнопка-гамбургер — скрыта на большом экране */
+.nav-toggle {
+    display: none;
+    background-color: transparent;
+    border: 1px solid #ffffff;
+    color: #ffffff;
+    font-size: 24px;
+    padding: 5px 12px;
+    cursor: pointer;
+    border-radius: 4px;
+}
+
+.site-nav ul {
+    list-style: none;
+    display: flex;              /* дети <li> встанут в ряд */
+    justify-content: center;    /* по центру */
+    flex-wrap: wrap;            /* если не влезают — перенос */
+    gap: 10px 25px;             /* 10px между строками, 25px между пунктами */
+}
+
+.site-nav a {
+    color: #ffffff;
+    text-decoration: none;
+    font-weight: bold;
+    font-size: 15px;
+    padding: 8px 12px;          /* добавим «воздуха» вокруг ссылки */
+    border-radius: 4px;
+    transition: background-color 0.4s;  /* плавный переход при наведении */
+}
+
+.site-nav a:hover {
+    background-color: #e94560;  /* теперь при наведении — красный фон */
+    color: #ffffff;
+}
+
+.site-nav a {
+    color: #ffffff;
+    text-decoration: none;
+    font-weight: bold;
+    font-size: 15px;
+}
+
+/* :hover — псевдокласс. Срабатывает, когда на элемент навели мышь */
+.site-nav a:hover {
+    color: #000000;
+}
+
+/* ========================================
+   ОСНОВНОЕ СОДЕРЖИМОЕ
+   ======================================== */
+
+.site-main {
+    max-width: 900px;
+    margin: 30px auto;
+    padding: 0 20px;
+}
+
+section {
+    background-color: #ffffff;
+    padding: 30px;
+    margin-bottom: 20px;
+    border-radius: 8px;
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+}
+
+section h2 {
+    color: #1a1a2e;
+    font-size: 26px;
+    margin-bottom: 15px;
+    border-bottom: 2px solid #e94560;
+    padding-bottom: 10px;
+}
+
+section h3 {
+    color: #1a1a2e;
+    font-size: 18px;
+    margin-top: 20px;
+    margin-bottom: 10px;
+}
+
+section p {
+    margin-bottom: 12px;
+}
+
+section ul {
+    margin-left: 20px;
+    margin-bottom: 12px;
+}
+
+/* ========================================
+   ФОРМА ЗАПИСИ
+   ======================================== */
+
+.booking-form {
+    margin-top: 20px;
+}
+
+.form-group {
+    margin-bottom: 15px;
+}
+
+.form-group label {
+    display: block;
+    font-weight: bold;
+    margin-bottom: 5px;
+    color: #1a1a2e;
+}
+
+.form-group input,
+.form-group textarea {
+    width: 100%;
+    padding: 10px;
+    border: 1px solid #ccc;
+    border-radius: 4px;
+    font-size: 15px;
+    font-family: inherit;
+}
+
+.form-group input:focus,
+.form-group textarea:focus {
+    outline: none;
+    border-color: #e94560;
+}
+
+.error {
+    display: block;
+    color: #e94560;
+    font-size: 13px;
+    margin-top: 4px;
+    min-height: 18px;
+}
+
+.btn-submit {
+    background-color: #e94560;
+    color: #ffffff;
+    border: none;
+    padding: 12px 25px;
+    font-size: 16px;
+    font-weight: bold;
+    border-radius: 4px;
+    cursor: pointer;
+    transition: background-color 0.2s;
+}
+
+.btn-submit:hover {
+    background-color: #c73650;
+}
+
+.success-message {
+    display: none;
+    background-color: #d4edda;
+    color: #155724;
+    padding: 15px;
+    border-radius: 4px;
+    margin-top: 15px;
+}
+
+.success-message.visible {
+    display: block;
+}
+
+/* ========================================
+   ПОДВАЛ
+   ======================================== */
+
+.site-footer {
+    background-color: #1a1a2e;
+    color: #b0b0c0;
+    text-align: center;
+    padding: 20px;
+    font-size: 14px;
+    margin-top: 40px;
+}
+
+/* ========================================
+   АДАПТИВНАЯ ВЕРСИЯ (RWD)
+   ======================================== */
+
+/* ---------- Планшеты и небольшие ноутбуки (уже 768px) ---------- */
+@media (max-width: 768px) {
+
+    .site-header {
+        padding: 20px 15px;
+    }
+
+    .site-header h1 {
+        font-size: 26px;
+    }
+
+    .tagline {
+        font-size: 14px;
+    }
+
+.site-nav {
+        text-align: left;
+    }
+
+    .nav-toggle {
+        display: inline-block;
+    }
+
+    .site-nav ul {
+        display: none;           /* меню СКРЫТО по умолчанию */
+        flex-direction: column;
+        gap: 6px;
+        margin-top: 10px;
+    }
+
+    .site-nav ul.open {
+        display: flex;           /* когда есть класс .open — показать */
+    }
+
+    .site-nav a {
+        display: block;           /* ссылка на всю ширину строки */
+        text-align: center;
+    }
+
+    .site-main {
+        margin: 20px auto;
+        padding: 0 12px;
+    }
+
+    section {
+        padding: 20px;
+    }
+
+    section h2 {
+        font-size: 20px;
+    }
+
+    /* Таблица на узком экране — прокрутка вместо поломки */
+    table {
+        display: block;
+        overflow-x: auto;
+    }
+}
+
+/* ---------- Телефоны (уже 480px) ---------- */
+@media (max-width: 480px) {
+
+    .site-header h1 {
+        font-size: 22px;
+    }
+
+    section {
+        padding: 15px;
+    }
+
+    section h2 {
+        font-size: 18px;
+    }
+
+    body {
+        font-size: 14px;
+    }
+}
