@@ -103,6 +103,14 @@
     pointer-events: none;
 }
 
+.gallery-status {
+    min-height: 22px;
+    margin: -8px 0 14px;
+    color: #5a5a70;
+    font-size: 13.5px;
+    font-weight: bold;
+}
+
 .gallery-empty {
     margin-top: 10px;
     color: #1a1a2e;
@@ -123,6 +131,7 @@ body.lightbox-open {
     justify-content: center;
     padding: 24px;
     background-color: rgba(10, 10, 25, 0.93);
+    overscroll-behavior: contain;
 }
 
 .lightbox[hidden] {
@@ -142,6 +151,7 @@ body.lightbox-open {
     display: block;
     max-width: 100%;
     max-height: calc(100vh - 170px);
+    max-height: calc(100dvh - 170px);
     width: auto;
     height: auto;
     border-radius: 8px;
@@ -252,6 +262,7 @@ body.lightbox-open {
 
     .lightbox-image {
         max-height: calc(100vh - 160px);
+        max-height: calc(100dvh - 160px);
     }
 
     .lightbox-close,

@@ -12,20 +12,24 @@ $currentRole = $_SESSION["role"]     ?? null;
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title><?php echo htmlspecialchars($pageTitle ?? "AutoSerwis Kowalski"); ?></title>
     <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="assets/css/site.css">
     <?php if (!empty($pageStyle)): ?>
         <link rel="stylesheet" href="<?php echo htmlspecialchars($pageStyle); ?>">
     <?php endif; ?>
+    <script>document.documentElement.classList.add("js");</script>
 </head>
 <body>
+
+    <a class="skip-link" href="#main-content">Przejdź do treści</a>
 
     <header class="site-header">
         <h1>AutoSerwis Kowalski</h1>
         <p class="tagline"><?php echo htmlspecialchars($pageTagline ?? "Twój warsztat samochodowy w mieście"); ?></p>
     </header>
 
-    <nav class="site-nav">
-        <button class="nav-toggle" aria-label="Menu">☰</button>
-        <ul>
+    <nav class="site-nav" aria-label="Menu główne">
+        <button type="button" class="nav-toggle" aria-label="Otwórz menu" aria-expanded="false" aria-controls="site-menu"><span aria-hidden="true">☰</span></button>
+        <ul id="site-menu">
             <li><a href="index.php">Strona główna</a></li>
             <li><a href="oferta.php">Oferta usług</a></li>
             <li><a href="cennik.php">Cennik</a></li>
@@ -52,4 +56,4 @@ $currentRole = $_SESSION["role"]     ?? null;
         </ul>
     </nav>
 
-    <main class="site-main">
+    <main class="site-main" id="main-content" tabindex="-1">

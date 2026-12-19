@@ -1,0 +1,663 @@
+/* ============================================================
+   Wspólne style interaktywnych elementów strony
+   (nawigacja, przewijanie, zakładki, formularze, kalkulator)
+   ============================================================ */
+
+html {
+    scroll-behavior: smooth;
+}
+
+/* ---------- Skip link ---------- */
+
+.skip-link {
+    position: absolute;
+    top: -60px;
+    left: 12px;
+    z-index: 1000;
+    padding: 10px 16px;
+    border-radius: 0 0 6px 6px;
+    background-color: #1a1a2e;
+    color: #ffffff;
+    font-weight: bold;
+    text-decoration: none;
+    transition: top 0.2s;
+}
+
+.skip-link:focus {
+    top: 0;
+}
+
+.site-main:focus {
+    outline: none;
+}
+
+/* ---------- Nawigacja: sticky, aktywny link, menu mobilne ---------- */
+
+.site-nav {
+    position: sticky;
+    top: 0;
+    z-index: 50;
+    transition: box-shadow 0.2s, background-color 0.2s;
+}
+
+.site-nav.is-stuck {
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.28);
+}
+
+.site-nav a[aria-current="page"] {
+    background-color: #e94560;
+    color: #ffffff;
+}
+
+.site-nav a:focus-visible,
+.nav-link-button:focus-visible,
+.nav-toggle:focus-visible {
+    outline: 3px solid #ffffff;
+    outline-offset: 2px;
+}
+
+@media (max-width: 768px) {
+    html:not(.js) .nav-toggle {
+        display: none;
+    }
+
+    html:not(.js) .site-nav ul {
+        display: flex;
+    }
+
+    html.js .site-nav ul {
+        display: none;
+    }
+
+    html.js .site-nav ul.open {
+        display: flex;
+    }
+
+    html.js .nav-toggle {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 46px;
+        height: 44px;
+        padding: 0;
+    }
+}
+
+/* ---------- Анимация появления секций при прокрутке ---------- */
+
+.js .site-main > section.reveal {
+    opacity: 0;
+    transform: translateY(16px);
+    transition: opacity 0.5s ease, transform 0.5s ease;
+}
+
+.js .site-main > section.reveal.is-visible {
+    opacity: 1;
+    transform: none;
+}
+
+/* ---------- Кнопка «наверх» ---------- */
+
+.back-to-top {
+    position: fixed;
+    right: 20px;
+    bottom: 20px;
+    z-index: 80;
+    display: grid;
+    place-items: center;
+    width: 46px;
+    height: 46px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background-color: #1a1a2e;
+    color: #ffffff;
+    cursor: pointer;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.25);
+    transition: background-color 0.2s, transform 0.2s;
+}
+
+.back-to-top[hidden] {
+    display: none;
+}
+
+.back-to-top svg {
+    width: 22px;
+    height: 22px;
+}
+
+.back-to-top:hover {
+    background-color: #e94560;
+    transform: translateY(-2px);
+}
+
+.back-to-top:focus-visible {
+    outline: 3px solid #e94560;
+    outline-offset: 2px;
+}
+
+/* ---------- Доступные вкладки (oferta) ---------- */
+
+.tabs__list {
+    display: none;
+}
+
+.tabs--enhanced .tabs__list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 14px;
+}
+
+.tabs__tab {
+    padding: 10px 18px;
+    border: 1px solid #d0d0dc;
+    border-radius: 999px;
+    background-color: #f4f4f8;
+    color: #1a1a2e;
+    font-family: inherit;
+    font-size: 15px;
+    font-weight: bold;
+    cursor: pointer;
+    transition: background-color 0.2s, color 0.2s, border-color 0.2s;
+}
+
+.tabs__tab:hover {
+    border-color: #e94560;
+    color: #e94560;
+}
+
+.tabs__tab[aria-selected="true"] {
+    border-color: #1a1a2e;
+    background-color: #1a1a2e;
+    color: #ffffff;
+}
+
+.tabs__tab:focus-visible {
+    outline: 3px solid #e94560;
+    outline-offset: 2px;
+}
+
+.tabs__panel[hidden] {
+    display: none;
+}
+
+.tabs--enhanced .tabs__panel {
+    margin-top: 14px;
+    padding: 20px 22px;
+    border: 1px solid #e6e6ef;
+    border-radius: 10px;
+    background-color: #fbfbfd;
+}
+
+.tabs--enhanced .tabs__panel:focus-visible {
+    outline: 3px solid #e94560;
+    outline-offset: 2px;
+}
+
+/* Заголовок внутри панели дублирует название вкладки — скрываем его визуально */
+.tabs--enhanced .tabs__panel > h3:first-child {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+    border: 0;
+}
+
+.tabs--enhanced .tabs__panel ul {
+    margin-bottom: 0;
+}
+
+/* ---------- Формы: подсказки, счётчик, ошибки, сводка ---------- */
+
+.form-hint {
+    display: block;
+    margin-top: 4px;
+    color: #5a5a70;
+    font-size: 13px;
+    line-height: 1.45;
+}
+
+.form-label-row {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.char-counter {
+    color: #5a5a70;
+    font-size: 12.5px;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.char-counter.is-near-limit {
+    color: #c73650;
+    font-weight: bold;
+}
+
+.form-group.is-invalid input,
+.form-group.is-invalid textarea {
+    border-color: #e94560;
+    background-color: #fff8f9;
+}
+
+.form-summary {
+    margin: 0 0 18px;
+    padding: 14px 16px;
+    border: 1px solid #f5b5bf;
+    border-left: 4px solid #e94560;
+    border-radius: 6px;
+    background-color: #fff1f3;
+    color: #8a1c2f;
+    font-size: 14px;
+    line-height: 1.5;
+}
+
+.form-summary[hidden] {
+    display: none;
+}
+
+.form-summary__title {
+    margin: 0 0 6px;
+    font-weight: bold;
+}
+
+.form-summary ul {
+    margin: 0 0 0 18px;
+    padding: 0;
+}
+
+.form-summary li {
+    margin: 2px 0;
+}
+
+.form-summary:focus {
+    outline: none;
+}
+
+.btn-submit:focus-visible {
+    outline: 3px solid #1a1a2e;
+    outline-offset: 2px;
+}
+
+.btn-submit:disabled {
+    opacity: 0.7;
+    cursor: progress;
+}
+
+/* ---------- Калькулятор ---------- */
+
+.calc-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1.25fr) minmax(0, 0.9fr);
+    gap: 24px;
+    align-items: start;
+    margin-top: 20px;
+}
+
+.calc-form.booking-form {
+    margin-top: 0;
+}
+
+.calc-services {
+    min-width: 0;
+    margin: 0 0 20px;
+    padding: 0;
+    border: 0;
+}
+
+.calc-services legend {
+    margin-bottom: 10px;
+    padding: 0;
+    color: #1a1a2e;
+    font-size: 16px;
+    font-weight: bold;
+}
+
+.calc-services__grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+}
+
+.calc-service {
+    position: relative;
+    display: block;
+    cursor: pointer;
+}
+
+.calc-service input {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: 0;
+    opacity: 0;
+    pointer-events: none;
+}
+
+.calc-service__body {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    height: 100%;
+    padding: 12px 14px;
+    border: 1.5px solid #d5d5e0;
+    border-radius: 10px;
+    background-color: #ffffff;
+    transition: border-color 0.18s, background-color 0.18s, box-shadow 0.18s;
+}
+
+.calc-service:hover .calc-service__body {
+    border-color: #b9b9cc;
+}
+
+.calc-service input:checked + .calc-service__body {
+    border-color: #e94560;
+    background-color: #fff4f6;
+    box-shadow: inset 0 0 0 1px #e94560;
+}
+
+.calc-service input:focus-visible + .calc-service__body {
+    outline: 3px solid #e94560;
+    outline-offset: 2px;
+}
+
+.calc-service__name {
+    color: #1a1a2e;
+    font-size: 15px;
+    font-weight: bold;
+}
+
+.calc-service__price {
+    color: #e94560;
+    font-size: 14px;
+    font-weight: bold;
+}
+
+.calc-service__desc {
+    color: #5a5a70;
+    font-size: 12.5px;
+    line-height: 1.4;
+}
+
+.calc-hours {
+    margin-bottom: 18px;
+}
+
+.form-group input.calc-range {
+    width: 100%;
+    height: 28px;
+    margin: 4px 0 8px;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    accent-color: #e94560;
+    cursor: pointer;
+}
+
+.calc-range:focus-visible {
+    outline: 3px solid #e94560;
+    outline-offset: 2px;
+    border-radius: 4px;
+}
+
+.calc-hours__controls {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.calc-step {
+    flex: 0 0 44px;
+    height: 44px;
+    padding: 0;
+    border: 1px solid #d0d0dc;
+    border-radius: 8px;
+    background-color: #f4f4f8;
+    color: #1a1a2e;
+    font-family: inherit;
+    font-size: 20px;
+    font-weight: bold;
+    line-height: 1;
+    cursor: pointer;
+    transition: background-color 0.18s, border-color 0.18s, color 0.18s;
+}
+
+.calc-step:hover {
+    border-color: #e94560;
+    background-color: #e94560;
+    color: #ffffff;
+}
+
+.calc-step:focus-visible {
+    outline: 3px solid #e94560;
+    outline-offset: 2px;
+}
+
+.calc-hours__input {
+    position: relative;
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.form-group .calc-hours__input input {
+    width: 100%;
+    height: 44px;
+    padding: 0 42px 0 12px;
+    border: 1px solid #ccc;
+    border-radius: 8px;
+    background-color: #ffffff;
+    color: #1a1a2e;
+    font-size: 16px;
+    font-weight: bold;
+}
+
+.form-group .calc-hours__input input:focus {
+    border-color: #e94560;
+}
+
+.form-group .calc-hours__input input[aria-invalid="true"] {
+    border-color: #e94560;
+    background-color: #fff8f9;
+}
+
+.calc-hours__unit {
+    position: absolute;
+    top: 50%;
+    right: 14px;
+    transform: translateY(-50%);
+    color: #5a5a70;
+    font-size: 14px;
+    font-weight: bold;
+    pointer-events: none;
+}
+
+.calc-presets {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin: 2px 0 20px;
+}
+
+.calc-presets__label {
+    color: #5a5a70;
+    font-size: 13px;
+    font-weight: bold;
+}
+
+.calc-preset {
+    padding: 7px 13px;
+    border: 1px solid #d0d0dc;
+    border-radius: 999px;
+    background-color: #ffffff;
+    color: #1a1a2e;
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: bold;
+    cursor: pointer;
+    transition: background-color 0.18s, border-color 0.18s, color 0.18s;
+}
+
+.calc-preset:hover {
+    border-color: #e94560;
+    color: #e94560;
+}
+
+.calc-preset:focus-visible {
+    outline: 3px solid #e94560;
+    outline-offset: 2px;
+}
+
+.calc-side {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    min-width: 0;
+}
+
+.calc-error {
+    margin: 0;
+    min-height: 0;
+    font-size: 14px;
+    font-weight: bold;
+}
+
+.calc-error:empty {
+    display: none;
+}
+
+.calc-result {
+    padding: 22px 20px;
+    border-radius: 12px;
+    background-color: #1a1a2e;
+    color: #ffffff;
+    box-shadow: 0 8px 24px rgba(26, 26, 46, 0.18);
+    overflow-wrap: anywhere;
+    transition: background-color 0.25s, box-shadow 0.25s;
+}
+
+.calc-result:focus {
+    outline: none;
+}
+
+.calc-result:focus-visible {
+    outline: 3px solid #e94560;
+    outline-offset: 3px;
+}
+
+.calc-result.is-ready {
+    background: linear-gradient(145deg, #1a1a2e 0%, #2b2350 55%, #7a1d3a 100%);
+}
+
+.calc-result__eyebrow {
+    margin: 0 0 6px;
+    color: #ffb3c0;
+    font-size: 12px;
+    font-weight: bold;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+}
+
+.calc-result__value {
+    margin: 0 0 8px;
+    color: #ffffff;
+    font-size: clamp(30px, 6vw, 42px);
+    font-weight: 800;
+    line-height: 1.1;
+    font-variant-numeric: tabular-nums;
+}
+
+.calc-result.is-empty .calc-result__value {
+    opacity: 0.55;
+}
+
+.calc-result__meta {
+    margin: 0 0 14px;
+    color: #d9d9e8;
+    font-size: 14px;
+    line-height: 1.5;
+}
+
+.calc-result__note {
+    margin: 0;
+    padding-top: 12px;
+    border-top: 1px solid rgba(255, 255, 255, 0.16);
+    color: #b0b0c0;
+    font-size: 12.5px;
+    line-height: 1.5;
+}
+
+/* ---------- RWD dla nowych komponentów ---------- */
+
+@media (max-width: 768px) {
+    .calc-layout {
+        grid-template-columns: 1fr;
+        gap: 18px;
+    }
+
+    .form-group input,
+    .form-group textarea,
+    .form-group select {
+        font-size: 16px;
+    }
+}
+
+@media (max-width: 480px) {
+    .calc-services__grid {
+        grid-template-columns: 1fr;
+    }
+
+    .calc-result {
+        padding: 18px 16px;
+    }
+
+    .tabs__tab {
+        flex: 1 1 auto;
+        padding: 10px 12px;
+        font-size: 14px;
+        text-align: center;
+    }
+
+    .tabs--enhanced .tabs__panel {
+        padding: 16px;
+    }
+
+    .back-to-top {
+        right: 12px;
+        bottom: 12px;
+        width: 42px;
+        height: 42px;
+    }
+}
+
+/* ---------- Уважение к prefers-reduced-motion ---------- */
+
+@media (prefers-reduced-motion: reduce) {
+    html {
+        scroll-behavior: auto;
+    }
+
+    .js .site-main > section.reveal {
+        opacity: 1;
+        transform: none;
+        transition: none;
+    }
+
+    .skip-link,
+    .back-to-top,
+    .tabs__tab,
+    .calc-service__body,
+    .calc-step,
+    .calc-preset,
+    .calc-result {
+        transition: none;
+    }
+}

@@ -58,6 +58,7 @@ const galleryPhotos = [
 const filtersContainer = document.querySelector("#gallery-filters");
 const grid = document.querySelector("#gallery-grid");
 const emptyMessage = document.querySelector("#gallery-empty");
+const statusMessage = document.querySelector("#gallery-status");
 
 let activeCategory = "Wszystkie";
 let visibleIndices = []; // индексы фотографий, видимых при текущем фильтре
@@ -85,7 +86,11 @@ function buildFilters() {
     });
 
     categories.forEach(function (category) {
-        const button = createElement("button", "gallery-filter-btn", category);
+        const count = category === "Wszystkie"
+            ? galleryPhotos.length
+            : galleryPhotos.filter(function (photo) { return photo.category === category; }).length;
+
+        const button = createElement("button", "gallery-filter-btn", category + " (" + count + ")");
         button.type = "button";
         button.dataset.category = category;
         button.setAttribute("aria-pressed", category === activeCategory ? "true" : "false");
@@ -153,6 +158,15 @@ function applyFilter() {
     });
 
     emptyMessage.hidden = visibleIndices.length > 0 || galleryPhotos.length === 0;
+
+    if (statusMessage) {
+        if (activeCategory === "Wszystkie") {
+            statusMessage.textContent = "Wszystkie zdjęcia: " + visibleIndices.length;
+        } else {
+            statusMessage.textContent = "Kategoria „" + activeCategory + "”: " +
+                visibleIndices.length + " z " + galleryPhotos.length + " zdjęć";
+        }
+    }
 }
 
 const lightbox = createElement("div", "lightbox");
@@ -220,6 +234,14 @@ function showPhoto(position) {
     const hasSeveralPhotos = visibleIndices.length > 1;
     prevButton.hidden = !hasSeveralPhotos;
     nextButton.hidden = !hasSeveralPhotos;
+
+    if (hasSeveralPhotos) {
+        [currentPosition - 1, currentPosition + 1].forEach(function (offset) {
+            const neighborIndex = visibleIndices[(currentPosition + offset + visibleIndices.length) % visibleIndices.length];
+            const preload = new Image();
+            preload.src = galleryPhotos[neighborIndex].src;
+        });
+    }
 }
 
 function openLightbox(index) {
@@ -262,6 +284,12 @@ lightbox.addEventListener("click", function (event) {
     }
 });
 
+function getLightboxFocusable() {
+    return [closeButton, prevButton, nextButton].filter(function (button) {
+        return !button.hidden;
+    });
+}
+
 document.addEventListener("keydown", function (event) {
     if (lightbox.hidden) {
         return;
@@ -275,7 +303,70 @@ document.addEventListener("keydown", function (event) {
     } else if (event.key === "ArrowRight" && visibleIndices.length > 1) {
         event.preventDefault();
         showPhoto(currentPosition + 1);
+    } else if (event.key === "Tab") {
+        // Удерживаем фокус внутри открытого лайтбокса
+        const focusable = getLightboxFocusable();
+        if (focusable.length === 0) {
+            return;
+        }
+        const first = focusable[0];
+        const last = focusable[focusable.length - 1];
+        const active = document.activeElement;
+
+        if (event.shiftKey) {
+            if (active === first || !lightbox.contains(active)) {
+                event.preventDefault();
+                last.focus();
+            }
+        } else if (active === last || !lightbox.contains(active)) {
+            event.preventDefault();
+            first.focus();
+        }
     }
+});
+
+// Свайпы в лайтбоксе (сенсорные экраны): влево/вправо — соседние фото, вниз — закрыть
+let touchStartX = 0;
+let touchStartY = 0;
+let touchTracking = false;
+
+lightbox.addEventListener("touchstart", function (event) {
+    if (event.touches.length !== 1) {
+        touchTracking = false;
+        return;
+    }
+    touchTracking = true;
+    touchStartX = event.touches[0].clientX;
+    touchStartY = event.touches[0].clientY;
+}, { passive: true });
+
+lightbox.addEventListener("touchend", function (event) {
+    if (!touchTracking) {
+        return;
+    }
+    touchTracking = false;
+
+    const touch = event.changedTouches[0];
+    if (!touch) {
+        return;
+    }
+
+    const deltaX = touch.clientX - touchStartX;
+    const deltaY = touch.clientY - touchStartY;
+    const absX = Math.abs(deltaX);
+    const absY = Math.abs(deltaY);
+
+    if (absX >= 45 && absX > absY) {
+        if (visibleIndices.length > 1) {
+            showPhoto(currentPosition + (deltaX < 0 ? 1 : -1));
+        }
+    } else if (deltaY > 80 && absY > absX) {
+        closeLightbox();
+    }
+}, { passive: true });
+
+lightbox.addEventListener("touchcancel", function () {
+    touchTracking = false;
 });
 
 

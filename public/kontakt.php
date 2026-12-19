@@ -26,7 +26,6 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
     $date        = trim($_POST["visit-date"]   ?? "");
     $description = trim($_POST["description"]  ?? "");
 
-    // CSRF: запрос должен прийти с нашей формы и содержать токен сессии
     if (!isValidCsrfToken($_POST["csrf_token"] ?? null)) {
         $errors["form"] = "Nieprawidłowe lub wygasłe żądanie. Odśwież stronę i spróbuj ponownie.";
     }
@@ -82,8 +81,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 
     if (empty($errors)) {
         try {
-            // Если пользователь вошёл — привязываем заявку к нему (user_id),
-            // гость оставляет заявку без привязки (NULL)
+
             $userId = isset($_SESSION["user_id"]) ? (int)$_SESSION["user_id"] : null;
 
             $stmt = getDb()->prepare(
@@ -105,7 +103,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 
 <?php
 $pageTitle  = "Kontakt – AutoSerwis Kowalski";
-$pageScript = "form.js";
+$pageScript = "assets/js/contact.js";
 require __DIR__ . "/../src/header.php";
 ?>
             <section>
@@ -138,11 +136,14 @@ require __DIR__ . "/../src/header.php";
                 <form id="booking-form" class="booking-form" method="post" action="kontakt.php" novalidate>
                     <?php echo csrfField(); ?>
 
+                    <div class="form-summary" id="form-summary" role="alert" tabindex="-1" hidden></div>
+
                     <div class="form-group">
                         <label for="client-name">Imię i nazwisko</label>
                         <input type="text" id="client-name" name="client-name"
                             value="<?php echo htmlspecialchars($name); ?>"
-                            placeholder="Jan Kowalski" maxlength="100">
+                            placeholder="Jan Kowalski" maxlength="100"
+                            autocomplete="name" aria-required="true" aria-describedby="error-name">
                         <span class="error" id="error-name"><?php echo htmlspecialchars($errors["client-name"] ?? ""); ?></span>
                     </div>
 
@@ -150,7 +151,8 @@ require __DIR__ . "/../src/header.php";
                         <label for="client-email">E-mail</label>
                         <input type="email" id="client-email" name="client-email"
                             value="<?php echo htmlspecialchars($email); ?>"
-                            placeholder="jan@przyklad.pl" maxlength="150">
+                            placeholder="jan@przyklad.pl" maxlength="150"
+                            autocomplete="email" aria-required="true" aria-describedby="error-email">
                         <span class="error" id="error-email"><?php echo htmlspecialchars($errors["client-email"] ?? ""); ?></span>
                     </div>
 
@@ -158,7 +160,9 @@ require __DIR__ . "/../src/header.php";
                         <label for="client-phone">Telefon</label>
                         <input type="tel" id="client-phone" name="client-phone"
                             value="<?php echo htmlspecialchars($phone); ?>"
-                            placeholder="+48 123 456 789" maxlength="25">
+                            placeholder="+48 123 456 789" maxlength="25"
+                            autocomplete="tel" aria-required="true" aria-describedby="phone-hint error-phone">
+                        <span class="form-hint" id="phone-hint">Numer musi mieć od 9 do 15 cyfr.</span>
                         <span class="error" id="error-phone"><?php echo htmlspecialchars($errors["client-phone"] ?? ""); ?></span>
                     </div>
 
@@ -166,27 +170,32 @@ require __DIR__ . "/../src/header.php";
                         <label for="visit-date">Data wizyty</label>
                         <input type="date" id="visit-date" name="visit-date"
                             value="<?php echo htmlspecialchars($date); ?>"
-                            min="<?php echo date("Y-m-d"); ?>">
+                            min="<?php echo date("Y-m-d"); ?>"
+                            aria-required="true" aria-describedby="error-date">
                         <span class="error" id="error-date"><?php echo htmlspecialchars($errors["visit-date"] ?? ""); ?></span>
                     </div>
 
                     <div class="form-group">
-                        <label for="description">Opis usterki</label>
+                        <div class="form-label-row">
+                            <label for="description">Opis usterki</label>
+                            <span class="char-counter" id="description-counter"><?php echo mb_strlen($description); ?> / 2000</span>
+                        </div>
                         <textarea id="description" name="description" rows="4"
-                            placeholder="Krótki opis problemu..." maxlength="2000"><?php echo htmlspecialchars($description); ?></textarea>
+                            placeholder="Krótki opis problemu..." maxlength="2000"
+                            aria-describedby="description-counter error-description"><?php echo htmlspecialchars($description); ?></textarea>
                         <span class="error" id="error-description"><?php echo htmlspecialchars($errors["description"] ?? ""); ?></span>
                     </div>
 
                     <button type="submit" class="btn-submit">Wyślij zgłoszenie</button>
 
                     <?php if (isset($errors["form"])): ?>
-                        <p class="error" style="font-size: 15px; margin-top: 15px;">
+                        <p class="error form-error" role="alert" style="font-size: 15px; margin-top: 15px;">
                             <?php echo htmlspecialchars($errors["form"]); ?>
                         </p>
                     <?php endif; ?>
 
                     <?php if ($flash !== ""): ?>
-                        <p class="success-message visible"><?php echo htmlspecialchars($flash); ?></p>
+                        <p class="success-message visible" role="status"><?php echo htmlspecialchars($flash); ?></p>
                     <?php endif; ?>
 
                 </form>

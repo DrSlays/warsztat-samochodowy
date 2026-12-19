@@ -4,9 +4,15 @@
         <p>&copy; 2024 AutoSerwis Kowalski. Wszelkie prawa zastrzeżone.</p>
     </footer>
 
-    <script src="menu.js"></script>
-    <?php if (!empty($pageScript)): ?>
-        <script src="<?php echo htmlspecialchars($pageScript); ?>"></script>
-    <?php endif; ?>
+    <script src="assets/js/site.js"></script>
+    <?php
+    $pageScripts = [];
+    if (!empty($pageScript)) {
+        $pageScripts = is_array($pageScript) ? $pageScript : [$pageScript];
+    }
+    foreach ($pageScripts as $script) {
+        echo '    <script src="' . e($script) . '"></script>' . "\n";
+    }
+    ?>
 </body>
 </html>
