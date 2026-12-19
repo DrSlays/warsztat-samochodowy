@@ -88,41 +88,9 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 }
 ?>
 
-<!DOCTYPE html> 
-<html lang="pl">
-
-    <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <link rel="stylesheet" href="style.css">
-    <title>AutoSerwis Kowalski – Kontakt</title>
-    </head>
-
-    <body>
-
-            <!-- Меню навигации -->
-             
-            <header class="site-header">
-                <h1>AutoSerwis Kowalski</h1>
-                <p class="tagline">Twój warsztat samochodowy w mieście</p>
-             </header>
-
-             <nav class="site-nav">
-                <button class="nav-toggle" aria-label="Menu">☰</button>
-
-                <ul>
-                    <li><a href="index.html">Strona główna</a></li>
-                    <li><a href="offerta.html">Oferta usług</a></li>
-                    <li><a href="cennik.html">Cennik</a></li>
-                    <li><a href="galeria.html">Galeria</a></li>
-                    <li><a href="kontakt.php">Kontakt</a></li>
-                    <li><a href="kalkulator.php">Kalkulator</a></li>
-                </ul>
-             </nav>
-
-             <!-- Основное содержимое -->
-        
-        <main>
+<?php
+require __DIR__ . "/header.php";
+?>
             <section>
                 <h2>Kontakt</h2>
 
@@ -197,18 +165,4 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 
                 </form>
             </section>
-        </main>
-
-            <!-- Подвал -->
-            <footer> 
-                <p class="site-nav">&copy; 2024 AutoSerwis Kowalski. Wszelkie prawa zastrzeżone</p>
-            </footer>
-
-        
-            <script src="script.js"></script>
-            <script src="menu.js"></script>
-            <script src="form.js"></script>
-</body>
-    </body>
-
-</html>
+<?php require __DIR__ . "/footer.php"; ?>

@@ -1,0 +1,1 @@
+{"id":1,"username":"admin","email":"admin@test.pl","password_hash":"$2y$10$TEgm9y77mLkmR\/EsrpPWgu058k2Vbt974vwIZSHekisbJAbOBD6EG","role":"admin"}{"id":2,"username":"test","email":"client@test.pl","password_hash":"$2y$10$g9ETtoCTftmCoyMaXbKpouDbo7SZ4JXQHWbXzksu0ga2FepLXe1vi","role":"client"}

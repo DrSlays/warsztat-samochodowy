@@ -36,34 +36,9 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
     }
 }
 ?>
-<!DOCTYPE html>
-<html lang="pl">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Kalkulator kosztów – AutoSerwis Kowalski</title>
-    <link rel="stylesheet" href="style.css">
-</head>
-<body>
-
-    <header class="site-header">
-        <h1>AutoSerwis Kowalski</h1>
-        <p class="tagline">Kalkulator kosztów naprawy</p>
-    </header>
-
-    <nav class="site-nav">
-        <button class="nav-toggle" aria-label="Menu">☰</button>
-        <ul>
-            <li><a href="index.html">Strona główna</a></li>
-            <li><a href="oferta.html">Oferta usług</a></li>
-            <li><a href="cennik.html">Cennik</a></li>
-            <li><a href="galeria.html">Galeria</a></li>
-            <li><a href="kontakt.php">Kontakt</a></li>
-            <li><a href="kalkulator.php">Kalkulator</a></li>
-        </ul>
-    </nav>
-
-    <main class="site-main">
+<?php
+require __DIR__ . "/header.php";
+?>
         <section>
             <h2>Kalkulator kosztów naprawy</h2>
             <p>Wybierz typ usługi i podaj szacunkowy czas pracy — obliczymy przybliżony koszt.</p>
@@ -104,12 +79,4 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
             <?php endif; ?>
 
         </section>
-    </main>
-
-    <footer class="site-footer">
-        <p>&copy; 2024 AutoSerwis Kowalski. Wszelkie prawa zastrzeżone.</p>
-    </footer>
-
-    <script src="menu.js"></script>
-</body>
-</html>
+<?php require __DIR__ . "/footer.php"; ?>
