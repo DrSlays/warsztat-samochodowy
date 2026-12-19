@@ -1,6 +1,8 @@
 <?php
-session_start();
+require_once __DIR__ . "/../src/security.php";
 require_once __DIR__ . "/../src/db.php";
+
+startSecureSession();
 
 if (!isset($_SESSION["user_id"])) {
     header("Location: login.php");

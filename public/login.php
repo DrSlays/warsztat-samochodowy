@@ -1,6 +1,8 @@
 <?php
-session_start();
+require_once __DIR__ . "/../src/security.php";
 require_once __DIR__ . "/../src/auth.php";
+
+startSecureSession();
 
 if (isset($_SESSION["user_id"])) {
     header("Location: index.php");
@@ -15,32 +17,42 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
     $username = trim($_POST["username"] ?? "");
     $password = $_POST["password"]     ?? "";
 
-    if ($username === "") {
-        $errors["username"] = "Podaj nazwę użytkownika";
-    }
-    if ($password === "") {
-        $errors["password"] = "Podaj hasło";
-    }
+    if (!isValidCsrfToken($_POST["csrf_token"] ?? null)) {
+        $errors["form"] = "Nieprawidłowe lub wygasłe żądanie. Odśwież stronę i spróbuj ponownie.";
+    } else {
+        if ($username === "") {
+            $errors["username"] = "Podaj nazwę użytkownika";
+        }
+        if ($password === "") {
+            $errors["password"] = "Podaj hasło";
+        }
 
-    if (empty($errors)) {
-        try {
-            $user = findUserByUsername($username);
+        if (empty($errors)) {
+            try {
+                $user = findUserByUsername($username);
 
-            if ($user === null || !password_verify($password, $user["password_hash"])) {
-                $errors["form"] = "Nieprawidłowa nazwa użytkownika lub hasło";
-            } else {
-                // Новый ID сессии после входа — защита от session fixation
-                session_regenerate_id(true);
+                // Фиктивный хеш: password_verify() выполняется всегда
+                $dummyHash = '$2y$10$17R3Dg4nPpQLEsy1So4vYOy4z7rjrA36i4qEPqk0K5xBaVoEuO7QG';
+                $hash      = $user["password_hash"] ?? $dummyHash;
+                $passwordOk = password_verify($password, $hash);
 
-                $_SESSION["user_id"]  = $user["id"];
-                $_SESSION["username"] = $user["username"];
-                $_SESSION["role"]     = $user["role"] ?? "client";
+                if ($user === null || !$passwordOk) {
+                    $errors["form"] = "Nieprawidłowa nazwa użytkownika lub hasło";
+                } else {
 
-                header("Location: index.php");
-                exit;
+                    session_regenerate_id(true);
+                    rotateCsrfToken();
+
+                    $_SESSION["user_id"]  = (int)$user["id"];
+                    $_SESSION["username"] = $user["username"];
+                    $_SESSION["role"]     = $user["role"] ?? "client";
+
+                    header("Location: index.php");
+                    exit;
+                }
+            } catch (RuntimeException $e) {
+                $errors["form"] = $e->getMessage();
             }
-        } catch (RuntimeException $e) {
-            $errors["form"] = $e->getMessage();
         }
     }
 }
@@ -54,23 +66,24 @@ require __DIR__ . "/../src/header.php";
 
             <?php if (isset($errors["form"])): ?>
                 <p class="error" style="font-size: 15px; margin-bottom: 15px;">
-                    <?php echo htmlspecialchars($errors["form"]); ?>
+                    <?php echo e($errors["form"]); ?>
                 </p>
             <?php endif; ?>
 
             <form method="post" action="login.php" class="booking-form">
+                <?php echo csrfField(); ?>
 
                 <div class="form-group">
                     <label for="username">Nazwa użytkownika</label>
                     <input type="text" id="username" name="username"
-                           value="<?php echo htmlspecialchars($username); ?>" maxlength="30">
-                    <span class="error"><?php echo htmlspecialchars($errors["username"] ?? ""); ?></span>
+                           value="<?php echo e($username); ?>" maxlength="30">
+                    <span class="error"><?php echo e($errors["username"] ?? ""); ?></span>
                 </div>
 
                 <div class="form-group">
                     <label for="password">Hasło</label>
                     <input type="password" id="password" name="password" maxlength="200">
-                    <span class="error"><?php echo htmlspecialchars($errors["password"] ?? ""); ?></span>
+                    <span class="error"><?php echo e($errors["password"] ?? ""); ?></span>
                 </div>
 
                 <button type="submit" class="btn-submit">Zaloguj się</button>

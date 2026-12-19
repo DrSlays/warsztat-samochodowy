@@ -1,0 +1,69 @@
+<?php
+
+function startSecureSession(): void {
+    if (session_status() === PHP_SESSION_ACTIVE) {
+        return;
+    }
+
+    ini_set("session.use_strict_mode", "1");
+    ini_set("session.use_only_cookies", "1");
+    ini_set("session.cookie_httponly", "1");
+
+    $isHttps = !empty($_SERVER["HTTPS"]) && $_SERVER["HTTPS"] !== "off";
+
+    session_set_cookie_params([
+        "lifetime" => 0,
+        "path"     => "/",
+        "domain"   => "",
+        "secure"   => $isHttps,
+        "httponly" => true,
+        "samesite" => "Lax",
+    ]);
+
+    session_start();
+}
+
+/**
+ * Экранирует строку для вывода в HTML
+ */
+function e(?string $value): string {
+    return htmlspecialchars((string)$value, ENT_QUOTES | ENT_SUBSTITUTE, "UTF-8");
+}
+
+/**
+ * Возвращает CSRF-токен текущей сессии.
+ */
+function csrfToken(): string {
+    if (empty($_SESSION["csrf_token"]) || !is_string($_SESSION["csrf_token"])) {
+        $_SESSION["csrf_token"] = bin2hex(random_bytes(32));
+    }
+
+    return $_SESSION["csrf_token"];
+}
+
+/**
+ * Скрытое поле с CSRF-токеном для HTML-формы.
+ */
+function csrfField(): string {
+    return '<input type="hidden" name="csrf_token" value="' . e(csrfToken()) . '">';
+}
+
+/**
+ * Проверяет токен из POST-запроса.
+ */
+function isValidCsrfToken(?string $token): bool {
+    $stored = $_SESSION["csrf_token"] ?? "";
+
+    return is_string($stored)
+        && $stored !== ""
+        && is_string($token)
+        && $token !== ""
+        && hash_equals($stored, $token);
+}
+
+/**
+ * Удаляет старый CSRF-токен.
+ */
+function rotateCsrfToken(): void {
+    unset($_SESSION["csrf_token"]);
+}

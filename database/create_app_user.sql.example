@@ -1,0 +1,22 @@
+-- ============================================================
+--  Создание отдельного пользователя MySQL для сайта
+--  (принцип наименьших привилегий: без прав root и без DDL)
+--
+--  1. Скопируйте файл, замените __DB_PASSWORD__ на надёжный пароль.
+--  2. Выполните под root в phpMyAdmin (вкладка SQL) или:
+--       mysql -u root < create_app_user.sql
+--  3. Те же логин и пароль укажите в .env (DB_USER, DB_PASS).
+-- ============================================================
+
+CREATE USER IF NOT EXISTS 'warsztat_app'@'localhost' IDENTIFIED BY '__DB_PASSWORD__';
+ALTER USER 'warsztat_app'@'localhost' IDENTIFIED BY '__DB_PASSWORD__';
+
+CREATE USER IF NOT EXISTS 'warsztat_app'@'127.0.0.1' IDENTIFIED BY '__DB_PASSWORD__';
+ALTER USER 'warsztat_app'@'127.0.0.1' IDENTIFIED BY '__DB_PASSWORD__';
+
+-- Сайту нужны только чтение и изменение данных.
+-- CREATE / DROP / ALTER / GRANT этому пользователю недоступны.
+GRANT SELECT, INSERT, UPDATE, DELETE ON `warsztat`.* TO 'warsztat_app'@'localhost';
+GRANT SELECT, INSERT, UPDATE, DELETE ON `warsztat`.* TO 'warsztat_app'@'127.0.0.1';
+
+FLUSH PRIVILEGES;

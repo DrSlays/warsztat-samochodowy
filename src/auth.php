@@ -77,6 +77,7 @@ function addUser(string $username, string $email, string $passwordHash, string $
             throw new RuntimeException("Konto z takimi danymi już istnieje.");
         }
 
+        error_log("DB addUser error: " . $e->getMessage());
         throw new RuntimeException("Nie udało się zapisać użytkownika. Spróbuj ponownie.");
     }
 }

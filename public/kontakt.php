@@ -3,8 +3,10 @@
 // ОБРАБОТКА ФОРМЫ ЗАПИСИ
 // ========================================
 
-session_start();
+require_once __DIR__ . "/../src/security.php";
 require_once __DIR__ . "/../src/db.php";
+
+startSecureSession();
 
 $name        = "";
 $email       = "";
@@ -23,6 +25,11 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
     $phone       = trim($_POST["client-phone"] ?? "");
     $date        = trim($_POST["visit-date"]   ?? "");
     $description = trim($_POST["description"]  ?? "");
+
+    // CSRF: запрос должен прийти с нашей формы и содержать токен сессии
+    if (!isValidCsrfToken($_POST["csrf_token"] ?? null)) {
+        $errors["form"] = "Nieprawidłowe lub wygasłe żądanie. Odśwież stronę i spróbuj ponownie.";
+    }
 
     // ---- ВАЛИДАЦИЯ ----
 
@@ -129,6 +136,7 @@ require __DIR__ . "/../src/header.php";
                 <p>Wypełnij formularz, a skontaktujemy się z Tobą w ciągu 24 godzin.</p>
 
                 <form id="booking-form" class="booking-form" method="post" action="kontakt.php" novalidate>
+                    <?php echo csrfField(); ?>
 
                     <div class="form-group">
                         <label for="client-name">Imię i nazwisko</label>

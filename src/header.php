@@ -1,7 +1,6 @@
 <?php
-if (session_status() === PHP_SESSION_NONE) {
-    session_start();
-}
+require_once __DIR__ . "/security.php";
+startSecureSession();
 
 $currentUser = $_SESSION["username"] ?? null;
 $currentRole = $_SESSION["role"]     ?? null;
@@ -35,8 +34,13 @@ $currentRole = $_SESSION["role"]     ?? null;
             <li><a href="kalkulator.php">Kalkulator</a></li>
 
             <?php if ($currentUser !== null): ?>
-                <li><a href="panel.php">Panel (<?php echo htmlspecialchars($currentUser); ?>)</a></li>
-                <li><a href="logout.php">Wyloguj</a></li>
+                <li><a href="panel.php">Panel (<?php echo e($currentUser); ?>)</a></li>
+                <li>
+                    <form method="post" action="logout.php" class="logout-form">
+                        <?php echo csrfField(); ?>
+                        <button type="submit" class="nav-link-button">Wyloguj</button>
+                    </form>
+                </li>
             <?php else: ?>
                 <li><a href="login.php">Zaloguj</a></li>
                 <li><a href="register.php">Rejestracja</a></li>

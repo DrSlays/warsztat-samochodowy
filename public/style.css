@@ -82,6 +82,32 @@ body {
     color: #ffffff;
 }
 
+/* Кнопка «Wyloguj» внутри формы выглядит как обычная ссылка меню */
+.logout-form {
+    display: inline;
+    margin: 0;
+}
+
+.nav-link-button {
+    background: none;
+    border: none;
+    color: #ffffff;
+    text-decoration: none;
+    font-family: inherit;
+    font-weight: bold;
+    font-size: 15px;
+    line-height: 1.6;
+    padding: 8px 12px;
+    border-radius: 4px;
+    cursor: pointer;
+    transition: background-color 0.4s;
+}
+
+.nav-link-button:hover {
+    background-color: #e94560;
+    color: #ffffff;
+}
+
 /* ========================================
    ОСНОВНОЕ СОДЕРЖИМОЕ
    ======================================== */
@@ -247,8 +273,10 @@ section ul {
         display: flex;           /* когда есть класс .open — показать */
     }
 
-    .site-nav a {
+    .site-nav a,
+    .nav-link-button {
         display: block;           /* ссылка на всю ширину строки */
+        width: 100%;
         text-align: center;
     }
 
