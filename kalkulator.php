@@ -58,7 +58,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
             <li><a href="oferta.html">Oferta usług</a></li>
             <li><a href="cennik.html">Cennik</a></li>
             <li><a href="galeria.html">Galeria</a></li>
-            <li><a href="kontakt.html">Kontakt</a></li>
+            <li><a href="kontakt.php">Kontakt</a></li>
             <li><a href="kalkulator.php">Kalkulator</a></li>
         </ul>
     </nav>

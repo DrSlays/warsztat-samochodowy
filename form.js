@@ -1,67 +1,59 @@
 // ========================================
-// ВАЛИДАЦИЯ ФОРМЫ (подключается ТОЛЬКО на kontakt.html)
+// ВАЛИДАЦИЯ ФОРМЫ ЗАПИСИ (первая линия — JS)
 // ========================================
 
 const bookingForm = document.querySelector("#booking-form");
 
 if (bookingForm) {
     bookingForm.addEventListener("submit", function(event) {
-        event.preventDefault();
+        // НЕ вызываем preventDefault заранее!
+        // Сначала валидируем, и только если есть ошибки — блокируем отправку.
 
+        const nameInput  = document.querySelector("#client-name");
+        const emailInput = document.querySelector("#client-email");
+        const phoneInput = document.querySelector("#client-phone");
+        const dateInput  = document.querySelector("#visit-date");
 
-    // 1. Находим все поля
-    const nameInput  = document.querySelector("#client-name");
-    const emailInput = document.querySelector("#client-email");
-    const phoneInput = document.querySelector("#client-phone");
-    const dateInput  = document.querySelector("#visit-date");
+        const nameError  = document.querySelector("#error-name");
+        const emailError = document.querySelector("#error-email");
+        const phoneError = document.querySelector("#error-phone");
+        const dateError  = document.querySelector("#error-date");
 
-    // 2. Находим все места для ошибок
-    const nameError  = document.querySelector("#error-name");
-    const emailError = document.querySelector("#error-email");
-    const phoneError = document.querySelector("#error-phone");
-    const dateError  = document.querySelector("#error-date");
+        // Очищаем старые ошибки
+        nameError.textContent  = "";
+        emailError.textContent = "";
+        phoneError.textContent = "";
+        dateError.textContent  = "";
 
-    // 3. Очищаем старые ошибки — иначе они будут «висеть» с прошлой попытки
-    nameError.textContent  = "";
-    emailError.textContent = "";
-    phoneError.textContent = "";
-    dateError.textContent  = "";
+        let isValid = true;
 
-    // 4. Флаг — «всё ли в порядке». Пока считаем, что да
-    let isValid = true;
+        if (nameInput.value.trim() === "") {
+            nameError.textContent = "Podaj imię i nazwisko";
+            isValid = false;
+        }
 
-    // 5. Проверяем поле имени
-    if (nameInput.value.trim() === "") {
-        nameError.textContent = "Podaj imię i nazwisko";
-        isValid = false;
-    }
+        if (emailInput.value.trim() === "") {
+            emailError.textContent = "Podaj adres e-mail";
+            isValid = false;
+        } else if (!emailInput.value.includes("@")) {
+            emailError.textContent = "Nieprawidłowy adres e-mail";
+            isValid = false;
+        }
 
-    // 6. Проверяем email
-    if (emailInput.value.trim() === "") {
-        emailError.textContent = "Podaj adres e-mail";
-        isValid = false;
-    } else if (!emailInput.value.includes("@")) {
-        emailError.textContent = "Nieprawidłowy adres e-mail";
-        isValid = false;
-    }
+        if (phoneInput.value.trim() === "") {
+            phoneError.textContent = "Podaj numer telefonu";
+            isValid = false;
+        }
 
-    // 7. Проверяем телефон
-    if (phoneInput.value.trim() === "") {
-        phoneError.textContent = "Podaj numer telefonu";
-        isValid = false;
-    }
+        if (dateInput.value === "") {
+            dateError.textContent = "Wybierz datę wizyty";
+            isValid = false;
+        }
 
-    // 8. Проверяем дату
-    if (dateInput.value === "") {
-        dateError.textContent = "Wybierz datę wizyty";
-        isValid = false;
-    }
-
-    // 9. Если всё ок — показываем «спасибо» и очищаем форму
-    if (isValid) {
-        const success = document.querySelector("#success-message");
-        success.classList.add("visible");
-        bookingForm.reset();
-    }
+        // Если есть ошибки — БЛОКИРУЕМ отправку (форма не уйдёт на сервер)
+        if (!isValid) {
+            event.preventDefault();
+        }
+        // Если всё ок — НИЧЕГО НЕ ДЕЛАЕМ, форма сама уйдёт на PHP
     });
 }
