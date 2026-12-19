@@ -27,11 +27,13 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 
         if ($user === null || !password_verify($password, $user["password_hash"])) {
             $errors["form"] = "Nieprawidłowa nazwa użytkownika lub hasło";
-        } else
-        {
+        } else {
+            // Новый ID сессии после входа — защита от session fixation
+            session_regenerate_id(true);
+
             $_SESSION["user_id"]  = $user["id"];
             $_SESSION["username"] = $user["username"];
-            $_SESSION["role"]     = $user["role"];
+            $_SESSION["role"]     = $user["role"] ?? "client";
 
             header("Location: index.php");
             exit;
@@ -40,6 +42,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 }
 ?>
 <?php
+$pageTitle = "Logowanie – AutoSerwis Kowalski";
 require __DIR__ . "/../src/header.php";
 ?>
         <section>
@@ -56,13 +59,13 @@ require __DIR__ . "/../src/header.php";
                 <div class="form-group">
                     <label for="username">Nazwa użytkownika</label>
                     <input type="text" id="username" name="username"
-                           value="<?php echo htmlspecialchars($username); ?>">
+                           value="<?php echo htmlspecialchars($username); ?>" maxlength="30">
                     <span class="error"><?php echo htmlspecialchars($errors["username"] ?? ""); ?></span>
                 </div>
 
                 <div class="form-group">
                     <label for="password">Hasło</label>
-                    <input type="password" id="password" name="password">
+                    <input type="password" id="password" name="password" maxlength="200">
                     <span class="error"><?php echo htmlspecialchars($errors["password"] ?? ""); ?></span>
                 </div>
 

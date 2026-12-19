@@ -1,9 +1,10 @@
 <?php
+$pageTitle = "Cennik – AutoSerwis Kowalski";
 require __DIR__ . "/../src/header.php";
 ?>
             <section>
                 <h2>Cennik usług</h2>
-                <p class="site-nav">Ceny orientacyjne – ostateczna wycena po diagnozie pojazdu.</p>
+                <p>Ceny orientacyjne – ostateczna wycena po diagnozie pojazdu.</p>
 
                 <table>
                     <thead>
@@ -39,6 +40,6 @@ require __DIR__ . "/../src/header.php";
                     </tbody>
                 </table>
 
-            <p class="site-nav"><em>Ceny nie zawierają części zamiennych.</em></p>
+            <p><em>Ceny nie zawierają części zamiennych.</em></p>
         </section>
 <?php require __DIR__ . "/../src/footer.php"; ?>

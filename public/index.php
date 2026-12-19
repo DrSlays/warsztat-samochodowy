@@ -1,4 +1,5 @@
 <?php
+$pageTitle = "Strona główna – AutoSerwis Kowalski";
 require __DIR__ . "/../src/header.php";
 ?>
 

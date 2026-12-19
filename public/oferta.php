@@ -1,9 +1,10 @@
 <?php
+$pageTitle = "Oferta usług – AutoSerwis Kowalski";
 require __DIR__ . "/../src/header.php";
 ?>
             <section>
                 <h2>Nasza oferta</h2>
-                    <p class="site-nav">Wykonujemy pełny zakres napraw i przeglądów samochodów osobowych i dostawczych.</p>
+                    <p>Wykonujemy pełny zakres napraw i przeglądów samochodów osobowych i dostawczych.</p>
 
                 <h3>Mechanika</h3>
                     <ul>

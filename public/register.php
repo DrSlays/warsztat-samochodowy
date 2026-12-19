@@ -7,8 +7,7 @@ if (isset($_SESSION["user_id"])) {
     exit;
 }
 
-$errors  = [];
-$success = "";
+$errors = [];
 
 $username = "";
 $email    = "";
@@ -23,8 +22,10 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 
     if ($username === "") {
         $errors["username"] = "Podaj nazwę użytkownika";
-    } elseif (strlen($username) < 3) {
+    } elseif (mb_strlen($username) < 3) {
         $errors["username"] = "Nazwa musi mieć co najmniej 3 znaki";
+    } elseif (mb_strlen($username) > 30) {
+        $errors["username"] = "Nazwa może mieć maksymalnie 30 znaków";
     } elseif (findUserByUsername($username) !== null) {
         $errors["username"] = "Ta nazwa jest już zajęta";
     }
@@ -33,12 +34,18 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
         $errors["email"] = "Podaj adres e-mail";
     } elseif (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
         $errors["email"] = "Nieprawidłowy adres e-mail";
+    } elseif (mb_strlen($email) > 150) {
+        $errors["email"] = "Adres e-mail jest zbyt długi";
+    } elseif (findUserByEmail($email) !== null) {
+        $errors["email"] = "Ten adres e-mail jest już używany";
     }
 
     if ($password === "") {
         $errors["password"] = "Podaj hasło";
-    } elseif (strlen($password) < 6) {
+    } elseif (mb_strlen($password) < 6) {
         $errors["password"] = "Hasło musi mieć co najmniej 6 znaków";
+    } elseif (mb_strlen($password) > 200) {
+        $errors["password"] = "Hasło może mieć maksymalnie 200 znaków";
     }
 
     if ($password !== $password2) {
@@ -49,23 +56,38 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 
     if (empty($errors)) {
         $hash = password_hash($password, PASSWORD_DEFAULT);
-        $id   = addUser($username, $email, $hash, "client");
 
-        // Логиним сразу после регистрации
-        $_SESSION["user_id"]  = $id;
-        $_SESSION["username"] = $username;
-        $_SESSION["role"]     = "client";
+        try {
+            $id = addUser($username, $email, $hash, "client");
 
-        header("Location: index.php");
-        exit;
+            // Новый ID сессии после входа — защита от session fixation
+            session_regenerate_id(true);
+
+            // Логиним сразу после регистрации
+            $_SESSION["user_id"]  = $id;
+            $_SESSION["username"] = $username;
+            $_SESSION["role"]     = "client";
+
+            header("Location: index.php");
+            exit;
+        } catch (RuntimeException $e) {
+            $errors["form"] = $e->getMessage();
+        }
     }
 }
 ?>
 <?php
+$pageTitle = "Rejestracja – AutoSerwis Kowalski";
 require __DIR__ . "/../src/header.php";
 ?>
         <section>
             <h2>Rejestracja</h2>
+
+            <?php if (isset($errors["form"])): ?>
+                <p class="error" style="font-size: 15px; margin-bottom: 15px;">
+                    <?php echo htmlspecialchars($errors["form"]); ?>
+                </p>
+            <?php endif; ?>
 
             <form method="post" action="register.php" class="booking-form">
 
@@ -73,7 +95,7 @@ require __DIR__ . "/../src/header.php";
                     <label for="username">Nazwa użytkownika</label>
                     <input type="text" id="username" name="username"
                            value="<?php echo htmlspecialchars($username); ?>"
-                           placeholder="np. anna_k">
+                           placeholder="np. anna_k" maxlength="30">
                     <span class="error"><?php echo htmlspecialchars($errors["username"] ?? ""); ?></span>
                 </div>
 
@@ -81,19 +103,19 @@ require __DIR__ . "/../src/header.php";
                     <label for="email">E-mail</label>
                     <input type="email" id="email" name="email"
                            value="<?php echo htmlspecialchars($email); ?>"
-                           placeholder="jan@przyklad.pl">
+                           placeholder="jan@przyklad.pl" maxlength="150">
                     <span class="error"><?php echo htmlspecialchars($errors["email"] ?? ""); ?></span>
                 </div>
 
                 <div class="form-group">
                     <label for="password">Hasło</label>
-                    <input type="password" id="password" name="password" placeholder="min. 6 znaków">
+                    <input type="password" id="password" name="password" placeholder="min. 6 znaków" maxlength="200">
                     <span class="error"><?php echo htmlspecialchars($errors["password"] ?? ""); ?></span>
                 </div>
 
                 <div class="form-group">
                     <label for="password2">Powtórz hasło</label>
-                    <input type="password" id="password2" name="password2">
+                    <input type="password" id="password2" name="password2" maxlength="200">
                     <span class="error"><?php echo htmlspecialchars($errors["password2"] ?? ""); ?></span>
                 </div>
 

@@ -6,10 +6,11 @@ if (!isset($_SESSION["user_id"])) {
     exit;
 }
 
-$username = $_SESSION["username"];
-$role     = $_SESSION["role"];
+$username = $_SESSION["username"] ?? "użytkowniku";
+$role     = $_SESSION["role"]     ?? "client";
 ?>
 <?php
+$pageTitle = "Panel – AutoSerwis Kowalski";
 require __DIR__ . "/../src/header.php";
 ?>
         <section>
