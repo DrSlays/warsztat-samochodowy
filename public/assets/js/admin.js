@@ -1,5 +1,6 @@
 // ============================================================
 // Panel administracyjny — obsługa wysuwanego menu na mobile
+// oraz automatyczne uzupełnianie formularza zgłoszenia
 // ============================================================
 
 (function () {
@@ -49,6 +50,37 @@
     mobileQuery.addEventListener("change", function (event) {
         if (!event.matches) {
             setMenuOpen(false);
+        }
+    });
+})();
+
+
+(function () {
+    "use strict";
+
+    const accountSelect = document.querySelector("[data-account-select]");
+    const nameInput     = document.querySelector("#name");
+    const emailInput    = document.querySelector("#email");
+
+    if (!accountSelect || !nameInput || !emailInput) {
+        return;
+    }
+
+    accountSelect.addEventListener("change", function () {
+        const option = accountSelect.options[accountSelect.selectedIndex];
+
+        if (!option || option.value === "") {
+            return;
+        }
+
+        const username = (option.getAttribute("data-account-username") || "").trim();
+        const email    = (option.getAttribute("data-account-email") || "").trim();
+
+        if (username !== "" && nameInput.value.trim() === "") {
+            nameInput.value = username;
+        }
+        if (email !== "" && emailInput.value.trim() === "") {
+            emailInput.value = email;
         }
     });
 })();

@@ -6,6 +6,7 @@
 
 require_once __DIR__ . "/../src/security.php";
 require_once __DIR__ . "/../src/db.php";
+require_once __DIR__ . "/../src/appointments.php";
 
 startSecureSession();
 
@@ -23,25 +24,189 @@ if ($adminRole !== "admin") {
     exit;
 }
 
-$statusLabels = [
-    "new"         => "Nowe",
-    "in_progress" => "W trakcie",
-    "done"        => "Zakończone",
-    "cancelled"   => "Anulowane",
-];
-
-$statusClasses = [
-    "new"         => "is-new",
-    "in_progress" => "is-progress",
-    "done"        => "is-done",
-    "cancelled"   => "is-cancelled",
-];
+$statusLabels  = appointmentStatusLabels();
+$statusClasses = appointmentStatusClasses();
 
 $roleLabels = [
     "admin"  => "Administrator",
     "client" => "Klient",
 ];
 
+/**
+ * Извлекает положительный целочисленный ID из GET/POST.
+ */
+function adminIdFromInput($value): int {
+    if (is_int($value)) {
+        return $value > 0 ? $value : 0;
+    }
+    if (!is_string($value)) {
+        return 0;
+    }
+
+    $value = trim($value);
+    return (ctype_digit($value) && (int)$value > 0) ? (int)$value : 0;
+}
+
+$flash        = takeFlash();
+$view         = "list";   // list | create | edit | delete | notfound
+$formMode     = null;     // create | edit
+$formData     = [];
+$formErrors   = [];
+$formUsers    = [];
+$deleteRecord = null;
+$dbError      = "";
+
+// ============================================================
+//  POST: zapis (dodanie / edycja) oraz usuwanie zgłoszenia
+// ============================================================
+if ($_SERVER["REQUEST_METHOD"] === "POST") {
+    $formType = isset($_POST["form"]) && is_string($_POST["form"]) ? $_POST["form"] : "";
+    $csrf     = isset($_POST["csrf_token"]) && is_string($_POST["csrf_token"]) ? $_POST["csrf_token"] : null;
+
+    // ---- Usuwanie: tylko POST + CSRF + PRG ----
+    if ($formType === "appointment-delete") {
+        $deleteId = adminIdFromInput($_POST["id"] ?? null);
+
+        if (!isValidCsrfToken($csrf)) {
+            setFlash("error", "Nieprawidłowe lub wygasłe żądanie. Odśwież stronę i spróbuj ponownie.");
+        } elseif ($deleteId <= 0) {
+            setFlash("error", "Nieprawidłowy identyfikator zgłoszenia.");
+        } else {
+            try {
+                if (deleteAppointment($deleteId)) {
+                    setFlash("success", "Zgłoszenie #$deleteId zostało usunięte.");
+                } else {
+                    setFlash("error", "Nie znaleziono zgłoszenia #$deleteId — mogło zostać już usunięte.");
+                }
+            } catch (RuntimeException $e) {
+                setFlash("error", $e->getMessage());
+            }
+        }
+
+        header("Location: admin.php#zgloszenia");
+        exit;
+    }
+
+    // ---- Dodawanie / edycja ----
+    if ($formType === "appointment-save") {
+        $editId   = adminIdFromInput($_POST["id"] ?? null);
+        $isEdit   = $editId > 0;
+        $formMode = $isEdit ? "edit" : "create";
+        $view     = $formMode;
+
+        $formData = ["id" => $editId];
+        foreach (["user_id", "name", "email", "phone", "visit_date", "description", "status"] as $field) {
+            $rawValue = $_POST[$field] ?? "";
+            $formData[$field] = is_scalar($rawValue) ? trim((string)$rawValue) : "";
+        }
+
+        if (!isValidCsrfToken($csrf)) {
+            $formErrors["form"] = "Nieprawidłowe lub wygasłe żądanie. Odśwież stronę i spróbuj ponownie.";
+        } else {
+            $canSave = true;
+
+            if ($isEdit) {
+                try {
+                    if (findAppointmentById($editId) === null) {
+                        // Кто-то уже удалил запись, пока форма была открыта
+                        $canSave = false;
+                        $view    = "notfound";
+                        http_response_code(404);
+                    }
+                } catch (RuntimeException $e) {
+                    $canSave = false;
+                    $formErrors["form"] = $e->getMessage();
+                }
+            }
+
+            if ($canSave) {
+                [$data, $validationErrors] = validateAppointmentData($_POST);
+                $formErrors = $validationErrors;
+
+                if (empty($formErrors)) {
+                    try {
+                        if ($isEdit) {
+                            if (updateAppointment($editId, $data)) {
+                                setFlash("success", "Zapisano zmiany w zgłoszeniu #$editId.");
+                                header("Location: admin.php#zgloszenia");
+                                exit;
+                            }
+
+                            $view = "notfound";
+                            http_response_code(404);
+                        } else {
+                            $newId = createAppointment($data);
+                            setFlash("success", "Dodano nowe zgłoszenie #$newId.");
+                            header("Location: admin.php#zgloszenia");
+                            exit;
+                        }
+                    } catch (RuntimeException $e) {
+                        // Ошибка БД: остаёмся на форме, введённые данные не теряются
+                        $formErrors["form"] = $e->getMessage();
+                    }
+                }
+            }
+        }
+    }
+}
+
+// ============================================================
+//  GET: маршрутизация между списком, формой и подтверждением удаления
+// ============================================================
+if ($_SERVER["REQUEST_METHOD"] !== "POST") {
+    $rawAction = isset($_GET["action"]) && is_string($_GET["action"]) ? $_GET["action"] : "";
+
+    if ($rawAction === "create") {
+        $view     = "create";
+        $formMode = "create";
+        $formData = [
+            "id"          => 0,
+            "user_id"     => "",
+            "name"        => "",
+            "email"       => "",
+            "phone"       => "",
+            "visit_date"  => date("Y-m-d"),
+            "description" => "",
+            "status"      => "new",
+        ];
+    } elseif ($rawAction === "edit" || $rawAction === "delete") {
+        $recordId = adminIdFromInput($_GET["id"] ?? null);
+        $record   = null;
+
+        if ($recordId > 0) {
+            try {
+                $record = findAppointmentById($recordId);
+            } catch (RuntimeException $e) {
+                $dbError = $e->getMessage();
+            }
+        }
+
+        if ($record === null) {
+            $view = "notfound";
+            if ($dbError === "") {
+                http_response_code(404);
+            }
+        } elseif ($rawAction === "edit") {
+            $view     = "edit";
+            $formMode = "edit";
+            $formData = [
+                "id"          => (int)$record["id"],
+                "user_id"     => $record["user_id"] !== null ? (string)$record["user_id"] : "",
+                "name"        => (string)$record["name"],
+                "email"       => (string)$record["email"],
+                "phone"       => (string)$record["phone"],
+                "visit_date"  => (string)$record["visit_date"],
+                "description" => $record["description"] !== null ? (string)$record["description"] : "",
+                "status"      => (string)$record["status"],
+            ];
+        } else {
+            $view         = "delete";
+            $deleteRecord = $record;
+        }
+    }
+}
+
+// ---- Filtry listy zgłoszeń (GET) ----
 $filterStatus = isset($_GET["status"]) && is_string($_GET["status"]) ? trim($_GET["status"]) : "";
 if (!array_key_exists($filterStatus, $statusLabels)) {
     $filterStatus = "";
@@ -68,7 +233,6 @@ $filteredTotal = 0;
 $pages = 1;
 $appointments = [];
 $users = [];
-$dbError = "";
 
 try {
     $pdo = getDb();
@@ -125,7 +289,42 @@ try {
          LIMIT 6"
     )->fetchAll();
 } catch (RuntimeException $e) {
-    $dbError = $e->getMessage();
+    if ($dbError === "") {
+        $dbError = $e->getMessage();
+    }
+}
+
+if ($formMode !== null) {
+    try {
+        $formUsers = listUsersForAppointment();
+    } catch (RuntimeException $e) {
+        if ($dbError === "") {
+            $dbError = $e->getMessage();
+        }
+    }
+}
+
+$isList            = $view === "list";
+$isAppointmentView = in_array($view, ["create", "edit", "delete", "notfound"], true);
+$currentRecordId   = $view === "edit"
+    ? (int)($formData["id"] ?? 0)
+    : ($deleteRecord !== null ? (int)$deleteRecord["id"] : 0);
+
+$topbarTitle   = "Pulpit";
+$documentTitle = "Panel administracyjny – AutoSerwis Kowalski";
+
+if ($view === "create") {
+    $topbarTitle = "Nowe zgłoszenie";
+} elseif ($view === "edit") {
+    $topbarTitle = "Edycja zgłoszenia #" . $currentRecordId;
+} elseif ($view === "delete") {
+    $topbarTitle = "Usuwanie zgłoszenia #" . $currentRecordId;
+} elseif ($view === "notfound") {
+    $topbarTitle = "Nie znaleziono zgłoszenia";
+}
+
+if ($view !== "list") {
+    $documentTitle = $topbarTitle . " – " . $documentTitle;
 }
 
 function adminInitials(string $name): string
@@ -198,7 +397,7 @@ $allLabel = adminPlural($totalAppointments, "zgłoszenie", "zgłoszenia", "zgło
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Panel administracyjny – AutoSerwis Kowalski</title>
+    <title><?php echo e($documentTitle); ?></title>
     <link rel="stylesheet" href="assets/css/admin.css">
 </head>
 <body class="admin-body">
@@ -223,7 +422,7 @@ $allLabel = adminPlural($totalAppointments, "zgłoszenie", "zgłoszenia", "zgło
             <p class="admin-nav__title">Przegląd</p>
             <ul class="admin-nav__list">
                 <li>
-                    <a href="admin.php" class="admin-nav__link is-active" aria-current="page">
+                    <a href="admin.php" class="admin-nav__link<?php echo $isList ? " is-active" : ""; ?>"<?php echo $isList ? ' aria-current="page"' : ""; ?>>
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                             <path d="M3 10.5 12 3l9 7.5"/>
                             <path d="M5 9.5V21h14V9.5"/>
@@ -237,7 +436,7 @@ $allLabel = adminPlural($totalAppointments, "zgłoszenie", "zgłoszenia", "zgło
             <p class="admin-nav__title">Zarządzanie</p>
             <ul class="admin-nav__list">
                 <li>
-                    <a href="#zgloszenia" class="admin-nav__link">
+                    <a href="admin.php#zgloszenia" class="admin-nav__link<?php echo $isAppointmentView ? " is-active" : ""; ?>"<?php echo $isAppointmentView ? ' aria-current="page"' : ""; ?>>
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                             <rect x="5" y="4" width="14" height="17" rx="2"/>
                             <path d="M9 4V2h6v2"/>
@@ -248,7 +447,7 @@ $allLabel = adminPlural($totalAppointments, "zgłoszenie", "zgłoszenia", "zgło
                     </a>
                 </li>
                 <li>
-                    <a href="#uzytkownicy" class="admin-nav__link">
+                    <a href="admin.php#uzytkownicy" class="admin-nav__link">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                             <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/>
                             <circle cx="9" cy="7" r="4"/>
@@ -302,7 +501,7 @@ $allLabel = adminPlural($totalAppointments, "zgłoszenie", "zgłoszenia", "zgło
             <div class="admin-topbar__title">
                 <span>Panel administracyjny</span>
                 <span class="admin-topbar__sep" aria-hidden="true">/</span>
-                <strong>Pulpit</strong>
+                <strong><?php echo e($topbarTitle); ?></strong>
             </div>
 
             <div class="admin-topbar__actions">
@@ -328,6 +527,24 @@ $allLabel = adminPlural($totalAppointments, "zgłoszenie", "zgłoszenia", "zgło
                     <span><?php echo e($dbError); ?></span>
                 </div>
             <?php endif; ?>
+
+            <?php if ($flash !== null): ?>
+                <?php
+                $flashType = in_array($flash["type"], ["success", "error", "info"], true) ? $flash["type"] : "info";
+                $flashIcon = $flashType === "success"
+                    ? '<path d="m8.5 12.5 2.5 2.5 4.5-5"/>'
+                    : '<path d="M12 8v5M12 16h.01"/>';
+                ?>
+                <div class="admin-alert admin-alert--<?php echo e($flashType); ?>" role="<?php echo $flashType === "error" ? "alert" : "status"; ?>">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <circle cx="12" cy="12" r="9"/>
+                        <?php echo $flashIcon; ?>
+                    </svg>
+                    <span><?php echo e($flash["message"]); ?></span>
+                </div>
+            <?php endif; ?>
+
+            <?php if ($view === "list"): ?>
 
             <div class="admin-page-head">
                 <div>
@@ -428,11 +645,19 @@ $allLabel = adminPlural($totalAppointments, "zgłoszenie", "zgłoszenia", "zgło
                 <div class="admin-card__head">
                     <div>
                         <h2 id="appointments-title">Zgłoszenia</h2>
-                        <p>Zgłoszenia z formularza kontaktowego — sortowane od najnowszych.</p>
+                        <p>Zgłoszenia z formularza kontaktowego oraz dodane ręcznie — sortowane od najnowszych.</p>
                     </div>
-                    <span class="admin-pill">
-                        <?php echo $filteredTotal; ?> <?php echo e($filteredLabel); ?>
-                    </span>
+                    <div class="admin-card__actions">
+                        <span class="admin-pill">
+                            <?php echo $filteredTotal; ?> <?php echo e($filteredLabel); ?>
+                        </span>
+                        <a href="admin.php?action=create" class="admin-btn admin-btn--primary admin-btn--sm">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+                                <path d="M12 5v14M5 12h14"/>
+                            </svg>
+                            Dodaj zgłoszenie
+                        </a>
+                    </div>
                 </div>
 
                 <form method="get" action="admin.php#zgloszenia" class="admin-filters" role="search">
@@ -493,11 +718,13 @@ $allLabel = adminPlural($totalAppointments, "zgłoszenie", "zgłoszenia", "zgło
                         </p>
                         <?php if ($hasFilters): ?>
                             <a href="admin.php#zgloszenia" class="admin-btn admin-btn--secondary">Pokaż wszystkie zgłoszenia</a>
+                        <?php else: ?>
+                            <a href="admin.php?action=create" class="admin-btn admin-btn--primary">Dodaj pierwsze zgłoszenie</a>
                         <?php endif; ?>
                     </div>
                 <?php else: ?>
                     <div class="admin-table-wrap">
-                        <table class="admin-table">
+                        <table class="admin-table admin-table--appointments">
                             <caption class="sr-only">Lista zgłoszeń klientów</caption>
                             <thead>
                                 <tr>
@@ -507,6 +734,7 @@ $allLabel = adminPlural($totalAppointments, "zgłoszenie", "zgłoszenia", "zgło
                                     <th scope="col">Opis usterki</th>
                                     <th scope="col">Status</th>
                                     <th scope="col">Utworzono</th>
+                                    <th scope="col">Akcje</th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -558,6 +786,30 @@ $allLabel = adminPlural($totalAppointments, "zgłoszenie", "zgłoszenia", "zgło
                                         </td>
                                         <td>
                                             <span class="admin-date"><?php echo e(adminFormatDate((string)$appointment["created_at"], true)); ?></span>
+                                        </td>
+                                        <td class="admin-cell-actions">
+                                            <div class="admin-row-actions">
+                                                <a class="admin-icon-btn"
+                                                   href="admin.php?action=edit&amp;id=<?php echo (int)$appointment["id"]; ?>"
+                                                   aria-label="Edytuj zgłoszenie #<?php echo (int)$appointment["id"]; ?>"
+                                                   title="Edytuj">
+                                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                                        <path d="M12 20h9"/>
+                                                        <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7.5 18.5 3 20l1.5-4.5Z"/>
+                                                    </svg>
+                                                </a>
+                                                <a class="admin-icon-btn admin-icon-btn--danger"
+                                                   href="admin.php?action=delete&amp;id=<?php echo (int)$appointment["id"]; ?>"
+                                                   aria-label="Usuń zgłoszenie #<?php echo (int)$appointment["id"]; ?>"
+                                                   title="Usuń">
+                                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                                        <path d="M4 7h16"/>
+                                                        <path d="M9 7V4h6v3"/>
+                                                        <path d="M6 7l1 13h10l1-13"/>
+                                                        <path d="M10 11v6M14 11v6"/>
+                                                    </svg>
+                                                </a>
+                                            </div>
                                         </td>
                                     </tr>
                                 <?php endforeach; ?>
@@ -670,6 +922,309 @@ $allLabel = adminPlural($totalAppointments, "zgłoszenie", "zgłoszenia", "zgło
                 <?php endif; ?>
 
             </section>
+
+            <?php elseif ($view === "create" || $view === "edit"): ?>
+                <?php
+                $formId     = (int)($formData["id"] ?? 0);
+                $isFormEdit = $formMode === "edit";
+
+                // Функции-помощники для aria-атрибутов и сообщений об ошибках полей
+                $fieldDescribe = static function (string $field) use ($formErrors): string {
+                    return isset($formErrors[$field])
+                        ? ' aria-invalid="true" aria-describedby="err-' . e($field) . '"'
+                        : '';
+                };
+                $fieldError = static function (string $field) use ($formErrors): string {
+                    return isset($formErrors[$field])
+                        ? '<span class="admin-form__error" id="err-' . e($field) . '">' . e($formErrors[$field]) . '</span>'
+                        : '';
+                };
+                $fieldInvalid = static function (string $field) use ($formErrors): string {
+                    return isset($formErrors[$field]) ? 'is-invalid' : '';
+                };
+                ?>
+
+                <div class="admin-page-head">
+                    <div>
+                        <p class="admin-eyebrow">Zgłoszenia</p>
+                        <h1><?php echo $isFormEdit ? "Edytuj zgłoszenie #" . $formId : "Nowe zgłoszenie"; ?></h1>
+                        <p>
+                            <?php if ($isFormEdit): ?>
+                                Zmień dane zgłoszenia i zapisz zmiany. Pola oznaczone * są wymagane.
+                            <?php else: ?>
+                                Dodaj zgłoszenie ręcznie — np. przyjęte telefonicznie lub e-mailem. Pola oznaczone * są wymagane.
+                            <?php endif; ?>
+                        </p>
+                    </div>
+                    <a href="admin.php#zgloszenia" class="admin-btn admin-btn--secondary">
+                        ← Wróć do listy
+                    </a>
+                </div>
+
+                <section class="admin-card admin-form-card" aria-labelledby="appointment-form-title">
+                    <div class="admin-card__head">
+                        <div>
+                            <h2 id="appointment-form-title"><?php echo $isFormEdit ? "Dane zgłoszenia" : "Formularz zgłoszenia"; ?></h2>
+                            <p>Wybierz konto klienta lub zostaw zgłoszenie jako gość, a następnie uzupełnij szczegóły wizyty.</p>
+                        </div>
+                        <span class="admin-pill"><?php echo $isFormEdit ? "Edycja #" . $formId : "Nowy rekord"; ?></span>
+                    </div>
+
+                    <form method="post" action="admin.php" class="admin-form">
+                        <input type="hidden" name="form" value="appointment-save">
+                        <input type="hidden" name="id" value="<?php echo $formId; ?>">
+                        <?php echo csrfField(); ?>
+
+                        <?php if (isset($formErrors["form"])): ?>
+                            <div class="admin-alert admin-alert--error admin-form__alert" role="alert">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <circle cx="12" cy="12" r="9"/>
+                                    <path d="M12 8v5M12 16h.01"/>
+                                </svg>
+                                <span><?php echo e($formErrors["form"]); ?></span>
+                            </div>
+                        <?php endif; ?>
+
+                        <fieldset class="admin-form__fieldset">
+                            <legend>Klient i kontakt</legend>
+                            <div class="admin-form__grid">
+
+                                <div class="admin-form__field admin-form__field--full">
+                                    <label for="user_id">Powiązane konto</label>
+                                    <select id="user_id" name="user_id" data-account-select class="<?php echo $fieldInvalid("user_id"); ?>"<?php echo $fieldDescribe("user_id"); ?>>
+                                        <option value="">Gość (bez konta)</option>
+                                        <?php foreach ($formUsers as $account): ?>
+                                            <?php $accountId = (string)(int)$account["id"]; ?>
+                                            <option value="<?php echo e($accountId); ?>"
+                                                    data-account-username="<?php echo e((string)$account["username"]); ?>"
+                                                    data-account-email="<?php echo e((string)$account["email"]); ?>"
+                                                    <?php echo ((string)($formData["user_id"] ?? "") === $accountId) ? "selected" : ""; ?>>
+                                                <?php echo e((string)$account["username"]); ?> (<?php echo e((string)$account["email"]); ?>)
+                                            </option>
+                                        <?php endforeach; ?>
+                                    </select>
+                                    <span class="admin-form__hint">Wybór konta pozwoli klientowi zobaczyć zgłoszenie w jego panelu. Jeśli pola imienia i e-maila są puste, uzupełnimy je danymi konta.</span>
+                                    <?php echo $fieldError("user_id"); ?>
+                                </div>
+
+                                <div class="admin-form__field">
+                                    <label for="name">Imię i nazwisko <span class="admin-form__required" aria-hidden="true">*</span></label>
+                                    <input type="text" id="name" name="name"
+                                           value="<?php echo e((string)($formData["name"] ?? "")); ?>"
+                                           maxlength="100" required autocomplete="off"
+                                           placeholder="np. Jan Kowalski"
+                                           class="<?php echo $fieldInvalid("name"); ?>"<?php echo $fieldDescribe("name"); ?>>
+                                    <?php echo $fieldError("name"); ?>
+                                </div>
+
+                                <div class="admin-form__field">
+                                    <label for="email">Adres e-mail <span class="admin-form__required" aria-hidden="true">*</span></label>
+                                    <input type="email" id="email" name="email"
+                                           value="<?php echo e((string)($formData["email"] ?? "")); ?>"
+                                           maxlength="150" required autocomplete="off"
+                                           placeholder="np. jan.kowalski@example.com"
+                                           class="<?php echo $fieldInvalid("email"); ?>"<?php echo $fieldDescribe("email"); ?>>
+                                    <?php echo $fieldError("email"); ?>
+                                </div>
+
+                                <div class="admin-form__field">
+                                    <label for="phone">Telefon <span class="admin-form__required" aria-hidden="true">*</span></label>
+                                    <input type="tel" id="phone" name="phone"
+                                           value="<?php echo e((string)($formData["phone"] ?? "")); ?>"
+                                           maxlength="25" required autocomplete="off"
+                                           placeholder="np. +48 601 234 567"
+                                           class="<?php echo $fieldInvalid("phone"); ?>"<?php echo $fieldDescribe("phone"); ?>>
+                                    <span class="admin-form__hint">6–25 znaków: cyfry, spacje, +, -, nawiasy.</span>
+                                    <?php echo $fieldError("phone"); ?>
+                                </div>
+
+                            </div>
+                        </fieldset>
+
+                        <fieldset class="admin-form__fieldset">
+                            <legend>Szczegóły wizyty</legend>
+                            <div class="admin-form__grid">
+
+                                <div class="admin-form__field">
+                                    <label for="visit_date">Data wizyty <span class="admin-form__required" aria-hidden="true">*</span></label>
+                                    <input type="date" id="visit_date" name="visit_date"
+                                           value="<?php echo e((string)($formData["visit_date"] ?? "")); ?>"
+                                           required
+                                           class="<?php echo $fieldInvalid("visit_date"); ?>"<?php echo $fieldDescribe("visit_date"); ?>>
+                                    <?php echo $fieldError("visit_date"); ?>
+                                </div>
+
+                                <div class="admin-form__field">
+                                    <label for="status">Status <span class="admin-form__required" aria-hidden="true">*</span></label>
+                                    <select id="status" name="status" class="<?php echo $fieldInvalid("status"); ?>"<?php echo $fieldDescribe("status"); ?>>
+                                        <?php foreach ($statusLabels as $statusValue => $statusLabel): ?>
+                                            <option value="<?php echo e($statusValue); ?>"<?php echo ((string)($formData["status"] ?? "new") === $statusValue) ? " selected" : ""; ?>>
+                                                <?php echo e($statusLabel); ?>
+                                            </option>
+                                        <?php endforeach; ?>
+                                    </select>
+                                    <?php echo $fieldError("status"); ?>
+                                </div>
+
+                                <div class="admin-form__field admin-form__field--full">
+                                    <label for="description">Opis usterki / uwagi</label>
+                                    <textarea id="description" name="description" rows="6" maxlength="2000"
+                                              placeholder="Krótki opis problemu, oczekiwania klienta, dodatkowe informacje..."
+                                              class="<?php echo $fieldInvalid("description"); ?>"<?php echo $fieldDescribe("description"); ?>><?php echo e((string)($formData["description"] ?? "")); ?></textarea>
+                                    <span class="admin-form__hint">Opcjonalnie, maksymalnie 2000 znaków.</span>
+                                    <?php echo $fieldError("description"); ?>
+                                </div>
+
+                            </div>
+                        </fieldset>
+
+                        <div class="admin-form__actions">
+                            <button type="submit" class="admin-btn admin-btn--primary">
+                                <?php if ($isFormEdit): ?>
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                        <path d="M5 12.5 9.5 17 19 7.5"/>
+                                    </svg>
+                                    Zapisz zmiany
+                                <?php else: ?>
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+                                        <path d="M12 5v14M5 12h14"/>
+                                    </svg>
+                                    Dodaj zgłoszenie
+                                <?php endif; ?>
+                            </button>
+                            <a href="admin.php#zgloszenia" class="admin-btn admin-btn--secondary">Anuluj</a>
+                            <?php if ($isFormEdit): ?>
+                                <a href="admin.php?action=delete&amp;id=<?php echo $formId; ?>" class="admin-btn admin-btn--ghost admin-btn--danger-ghost">
+                                    Usuń zgłoszenie
+                                </a>
+                            <?php endif; ?>
+                        </div>
+                    </form>
+                </section>
+
+            <?php elseif ($view === "delete" && $deleteRecord !== null): ?>
+                <?php
+                $deleteId          = (int)$deleteRecord["id"];
+                $deleteStatus      = (string)$deleteRecord["status"];
+                $deleteStatusLabel = $statusLabels[$deleteStatus] ?? $deleteStatus;
+                $deleteStatusClass = $statusClasses[$deleteStatus] ?? "is-cancelled";
+                $deleteDescription = $deleteRecord["description"] !== null ? trim((string)$deleteRecord["description"]) : "";
+                ?>
+
+                <div class="admin-page-head">
+                    <div>
+                        <p class="admin-eyebrow">Zgłoszenia</p>
+                        <h1>Usuń zgłoszenie #<?php echo $deleteId; ?></h1>
+                        <p>Sprawdź dane przed potwierdzeniem. Usunięcie rekordu jest nieodwracalne.</p>
+                    </div>
+                    <a href="admin.php#zgloszenia" class="admin-btn admin-btn--secondary">
+                        ← Wróć do listy
+                    </a>
+                </div>
+
+                <section class="admin-card admin-confirm" aria-labelledby="delete-title">
+                    <div class="admin-confirm__head">
+                        <span class="admin-confirm__icon" aria-hidden="true">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M4 7h16"/>
+                                <path d="M9 7V4h6v3"/>
+                                <path d="M6 7l1 13h10l1-13"/>
+                                <path d="M10 11v6M14 11v6"/>
+                            </svg>
+                        </span>
+                        <div>
+                            <h2 id="delete-title">Czy na pewno usunąć to zgłoszenie?</h2>
+                            <p>Rekord zostanie trwale usunięty z bazy danych. Tej operacji nie można cofnąć.</p>
+                        </div>
+                    </div>
+
+                    <dl class="admin-summary">
+                        <div class="admin-summary__item">
+                            <dt>Klient</dt>
+                            <dd>
+                                <strong><?php echo e((string)$deleteRecord["name"]); ?></strong>
+                                <span class="admin-cell-sub">
+                                    <?php echo $deleteRecord["user_id"] !== null ? "Konto: " . e((string)$deleteRecord["username"]) : "Gość"; ?>
+                                    · #<?php echo $deleteId; ?>
+                                </span>
+                            </dd>
+                        </div>
+                        <div class="admin-summary__item">
+                            <dt>Kontakt</dt>
+                            <dd>
+                                <strong><?php echo e((string)$deleteRecord["email"]); ?></strong>
+                                <span class="admin-cell-sub"><?php echo e((string)$deleteRecord["phone"]); ?></span>
+                            </dd>
+                        </div>
+                        <div class="admin-summary__item">
+                            <dt>Data wizyty</dt>
+                            <dd><strong><?php echo e(adminFormatDate((string)$deleteRecord["visit_date"])); ?></strong></dd>
+                        </div>
+                        <div class="admin-summary__item">
+                            <dt>Status</dt>
+                            <dd>
+                                <span class="status-badge <?php echo e($deleteStatusClass); ?>">
+                                    <span class="status-dot" aria-hidden="true"></span>
+                                    <?php echo e($deleteStatusLabel); ?>
+                                </span>
+                            </dd>
+                        </div>
+                        <div class="admin-summary__item">
+                            <dt>Utworzono</dt>
+                            <dd><strong><?php echo e(adminFormatDate((string)$deleteRecord["created_at"], true)); ?></strong></dd>
+                        </div>
+                        <div class="admin-summary__item admin-summary__item--wide">
+                            <dt>Opis usterki</dt>
+                            <dd>
+                                <?php if ($deleteDescription !== ""): ?>
+                                    <p class="admin-summary__text"><?php echo nl2br(e($deleteDescription)); ?></p>
+                                <?php else: ?>
+                                    <span class="admin-summary__empty">Brak opisu</span>
+                                <?php endif; ?>
+                            </dd>
+                        </div>
+                    </dl>
+
+                    <form method="post" action="admin.php" class="admin-confirm__actions">
+                        <input type="hidden" name="form" value="appointment-delete">
+                        <input type="hidden" name="id" value="<?php echo $deleteId; ?>">
+                        <?php echo csrfField(); ?>
+                        <button type="submit" class="admin-btn admin-btn--danger">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="M4 7h16"/>
+                                <path d="M9 7V4h6v3"/>
+                                <path d="M6 7l1 13h10l1-13"/>
+                                <path d="M10 11v6M14 11v6"/>
+                            </svg>
+                            Tak, usuń zgłoszenie
+                        </button>
+                        <a href="admin.php#zgloszenia" class="admin-btn admin-btn--secondary">Anuluj</a>
+                    </form>
+                </section>
+
+            <?php else: ?>
+                <div class="admin-page-head">
+                    <div>
+                        <p class="admin-eyebrow">Zgłoszenia</p>
+                        <h1>Nie znaleziono zgłoszenia</h1>
+                        <p>Wskazane zgłoszenie nie istnieje lub zostało już usunięte.</p>
+                    </div>
+                </div>
+
+                <section class="admin-card">
+                    <div class="admin-empty">
+                        <span class="admin-empty__icon" aria-hidden="true">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                                <circle cx="11" cy="11" r="7"/>
+                                <path d="m20 20-3.5-3.5"/>
+                            </svg>
+                        </span>
+                        <h3>Brak takiego zgłoszenia</h3>
+                        <p>Sprawdź, czy wybrane zgłoszenie nie zostało w międzyczasie usunięte, i wróć do listy.</p>
+                        <a href="admin.php#zgloszenia" class="admin-btn admin-btn--primary">Wróć do listy zgłoszeń</a>
+                    </div>
+                </section>
+            <?php endif; ?>
 
             <footer class="admin-footer">
                 <p>&copy; <?php echo date("Y"); ?> AutoSerwis Kowalski · Panel administracyjny</p>
