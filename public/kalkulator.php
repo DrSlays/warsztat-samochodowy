@@ -37,7 +37,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 }
 ?>
 <?php
-require __DIR__ . "/header.php";
+require __DIR__ . "/../src/header.php";
 ?>
         <section>
             <h2>Kalkulator kosztów naprawy</h2>
@@ -79,4 +79,4 @@ require __DIR__ . "/header.php";
             <?php endif; ?>
 
         </section>
-<?php require __DIR__ . "/footer.php"; ?>
+<?php require __DIR__ . "/../src/footer.php"; ?>

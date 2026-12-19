@@ -62,7 +62,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
     // ---- Если ошибок нет — сохраняем и перенаправляем ----
 
     if (empty($errors)) {
-        $dataDir = __DIR__ . "/data";
+        $dataDir = __DIR__ . "/../data";
         if (!is_dir($dataDir)) {
             mkdir($dataDir, 0755, true);
         }
@@ -89,7 +89,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 ?>
 
 <?php
-require __DIR__ . "/header.php";
+require __DIR__ . "/../src/header.php";
 ?>
             <section>
                 <h2>Kontakt</h2>
@@ -165,4 +165,4 @@ require __DIR__ . "/header.php";
 
                 </form>
             </section>
-<?php require __DIR__ . "/footer.php"; ?>
+<?php require __DIR__ . "/../src/footer.php"; ?>

@@ -1,5 +1,5 @@
 <?php
-require __DIR__ . "/header.php";
+require __DIR__ . "/../src/header.php";
 ?>
             <section>
                 <h2>Nasza oferta</h2>
@@ -27,4 +27,4 @@ require __DIR__ . "/header.php";
                         <li>Przygotowanie pojazdu do przeglądu</li>
                     </ul>
             </section>
-<?php require __DIR__ . "/footer.php"; ?>
+<?php require __DIR__ . "/../src/footer.php"; ?>

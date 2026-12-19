@@ -1,5 +1,5 @@
 <?php
-require __DIR__ . "/header.php";
+require __DIR__ . "/../src/header.php";
 ?>
 
     <section>
@@ -18,4 +18,4 @@ require __DIR__ . "/header.php";
         </ul>
     </section>
 
-<?php require __DIR__ . "/footer.php"; ?>
+<?php require __DIR__ . "/../src/footer.php"; ?>

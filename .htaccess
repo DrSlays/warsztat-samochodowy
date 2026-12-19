@@ -1,0 +1,7 @@
+Options -Indexes
+
+<FilesMatch "^\.">
+    Require all denied
+</FilesMatch>
+
+RedirectMatch 403 (?i)/\.git(/|$)

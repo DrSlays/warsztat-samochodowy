@@ -1,5 +1,5 @@
 <?php
-require __DIR__ . "/header.php";
+require __DIR__ . "/../src/header.php";
 ?>
             <section>
                 <h2>Cennik usług</h2>
@@ -41,4 +41,4 @@ require __DIR__ . "/header.php";
 
             <p class="site-nav"><em>Ceny nie zawierają części zamiennych.</em></p>
         </section>
-<?php require __DIR__ . "/footer.php"; ?>
+<?php require __DIR__ . "/../src/footer.php"; ?>

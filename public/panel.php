@@ -11,7 +11,7 @@ $username = $_SESSION["username"];
 $role     = $_SESSION["role"];
 ?>
 <?php
-require __DIR__ . "/header.php";
+require __DIR__ . "/../src/header.php";
 ?>
         <section>
             <h2>Witaj, <?php echo htmlspecialchars($username); ?>!</h2>
@@ -19,4 +19,4 @@ require __DIR__ . "/header.php";
                (rola: <?php echo htmlspecialchars($role); ?>).</p>
             <p><em>Tu pojawi się panel administracyjny w kolejnych tygodniach.</em></p>
         </section>
-<?php require __DIR__ . "/footer.php"; ?>
+<?php require __DIR__ . "/../src/footer.php"; ?>

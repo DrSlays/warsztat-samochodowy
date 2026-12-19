@@ -1,6 +1,6 @@
 <?php
 session_start();
-require_once __DIR__ . "/auth.php";
+require_once __DIR__ . "/../src/auth.php";
 
 // Если уже залогинен — на главную
 if (isset($_SESSION["user_id"])) {
@@ -64,7 +64,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 }
 ?>
 <?php
-require __DIR__ . "/header.php";
+require __DIR__ . "/../src/header.php";
 ?>
         <section>
             <h2>Rejestracja</h2>
@@ -106,4 +106,4 @@ require __DIR__ . "/header.php";
                 Masz już konto? <a href="login.php">Zaloguj się</a>
             </p>
         </section>
-<?php require __DIR__ . "/footer.php"; ?>
+<?php require __DIR__ . "/../src/footer.php"; ?>

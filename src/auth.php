@@ -8,7 +8,7 @@
  * Возвращает массив пользователей.
  */
 function readUsers(): array {
-    $file = __DIR__ . "/data/users.jsonl";
+    $file = __DIR__ . "/../data/users.jsonl";
     if (!file_exists($file)) {
         return [];
     }
@@ -59,7 +59,7 @@ function addUser(string $username, string $email, string $passwordHash, string $
     ];
 
     $line = json_encode($newUser, JSON_UNESCAPED_UNICODE) . "\n";
-    file_put_contents(__DIR__ . "/data/users.jsonl", $line, FILE_APPEND);
+    file_put_contents(__DIR__ . "/../data/users.jsonl", $line, FILE_APPEND);
 
     return $nextId;
 }

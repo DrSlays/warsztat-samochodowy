@@ -1,5 +1,5 @@
 <?php
-require __DIR__ . "/header.php";
+require __DIR__ . "/../src/header.php";
 ?>
             <section>
                 <h2>Galeria</h2>
@@ -7,8 +7,8 @@ require __DIR__ . "/header.php";
 
                     <p class="site-nav"><em>(Tu pojawi się interaktywna galeria zdjęć – dodamy ją później, gdy poznamy JavaScript.)</em></p>
 
-                <img src="img/warsztat1.jpg" alt="Wnętrze warsztatu" width="400">
-                <img src="img/warsztat2.jpg" alt="Stanowisko diagnostyczne" width="400">
+                <img src="assets/images/warsztat1.jpg" alt="Wnętrze warsztatu" width="400">
+                <img src="assets/images/warsztat2.jpg" alt="Stanowisko diagnostyczne" width="400">
             </section>
 
-<?php require __DIR__ . "/footer.php"; ?>
+<?php require __DIR__ . "/../src/footer.php"; ?>
