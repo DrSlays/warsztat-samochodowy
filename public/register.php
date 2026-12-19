@@ -13,6 +13,7 @@ $username = "";
 $email    = "";
 
 if ($_SERVER["REQUEST_METHOD"] === "POST") {
+    try {
 
     $username = trim($_POST["username"] ?? "");
     $email    = trim($_POST["email"]    ?? "");
@@ -60,7 +61,6 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
         try {
             $id = addUser($username, $email, $hash, "client");
 
-            // Новый ID сессии после входа — защита от session fixation
             session_regenerate_id(true);
 
             // Логиним сразу после регистрации
@@ -73,6 +73,10 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
         } catch (RuntimeException $e) {
             $errors["form"] = $e->getMessage();
         }
+    }
+
+    } catch (RuntimeException $e) {
+        $errors["form"] = $e->getMessage();
     }
 }
 ?>

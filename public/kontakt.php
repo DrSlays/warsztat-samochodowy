@@ -4,6 +4,7 @@
 // ========================================
 
 session_start();
+require_once __DIR__ . "/../src/db.php";
 
 $name        = "";
 $email       = "";
@@ -73,47 +74,23 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
     }
 
     if (empty($errors)) {
-        $dataDir = __DIR__ . "/../data";
-        if (!is_dir($dataDir)) {
-            mkdir($dataDir, 0755, true);
-        }
+        try {
+            // Если пользователь вошёл — привязываем заявку к нему (user_id),
+            // гость оставляет заявку без привязки (NULL)
+            $userId = isset($_SESSION["user_id"]) ? (int)$_SESSION["user_id"] : null;
 
-        $entry = [
-            "submitted"   => date("Y-m-d H:i:s"),
-            "name"        => $name,
-            "email"       => $email,
-            "phone"       => $phone,
-            "visit_date"  => $date,
-            "description" => $description,
-        ];
+            $stmt = getDb()->prepare(
+                "INSERT INTO appointments (user_id, name, email, phone, visit_date, description)
+                 VALUES (?, ?, ?, ?, ?, ?)"
+            );
+            $stmt->execute([$userId, $name, $email, $phone, $date, $description]);
 
-        // JSONL: одна строка — один JSON-объект.
-        $line = json_encode($entry, JSON_UNESCAPED_UNICODE);
-        $saved = false;
-
-        if ($line !== false) {
-            $line .= "\n";
-
-            // LOCK_EX — защита от одновременной записи из нескольких запросов
-            $handle = @fopen($dataDir . "/zgloszenia.jsonl", "ab");
-            if ($handle !== false && flock($handle, LOCK_EX)) {
-                $written = fwrite($handle, $line);
-                fflush($handle);
-                flock($handle, LOCK_UN);
-                fclose($handle);
-                $saved = $written !== false && $written === strlen($line);
-            } elseif ($handle !== false) {
-                fclose($handle);
-            }
-        }
-
-        if (!$saved) {
-            $errors["form"] = "Nie udało się zapisać zgłoszenia. Spróbuj ponownie później.";
-        } else {
             // PRG: Post → Redirect → Get. Ставим flash и уходим.
             $_SESSION["flash"] = "Dziękujemy! Skontaktujemy się w ciągu 24 godzin.";
             header("Location: kontakt.php");
             exit;
+        } catch (RuntimeException $e) {
+            $errors["form"] = "Nie udało się zapisać zgłoszenia. Spróbuj ponownie później.";
         }
     }
 }

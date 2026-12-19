@@ -23,20 +23,24 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
     }
 
     if (empty($errors)) {
-        $user = findUserByUsername($username);
+        try {
+            $user = findUserByUsername($username);
 
-        if ($user === null || !password_verify($password, $user["password_hash"])) {
-            $errors["form"] = "Nieprawidłowa nazwa użytkownika lub hasło";
-        } else {
-            // Новый ID сессии после входа — защита от session fixation
-            session_regenerate_id(true);
+            if ($user === null || !password_verify($password, $user["password_hash"])) {
+                $errors["form"] = "Nieprawidłowa nazwa użytkownika lub hasło";
+            } else {
+                // Новый ID сессии после входа — защита от session fixation
+                session_regenerate_id(true);
 
-            $_SESSION["user_id"]  = $user["id"];
-            $_SESSION["username"] = $user["username"];
-            $_SESSION["role"]     = $user["role"] ?? "client";
+                $_SESSION["user_id"]  = $user["id"];
+                $_SESSION["username"] = $user["username"];
+                $_SESSION["role"]     = $user["role"] ?? "client";
 
-            header("Location: index.php");
-            exit;
+                header("Location: index.php");
+                exit;
+            }
+        } catch (RuntimeException $e) {
+            $errors["form"] = $e->getMessage();
         }
     }
 }

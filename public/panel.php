@@ -1,5 +1,6 @@
 <?php
 session_start();
+require_once __DIR__ . "/../src/db.php";
 
 if (!isset($_SESSION["user_id"])) {
     header("Location: login.php");
@@ -8,6 +9,30 @@ if (!isset($_SESSION["user_id"])) {
 
 $username = $_SESSION["username"] ?? "użytkowniku";
 $role     = $_SESSION["role"]     ?? "client";
+$userId   = (int)$_SESSION["user_id"];
+
+$appointments = [];
+$dbError = "";
+
+try {
+    $stmt = getDb()->prepare(
+        "SELECT id, visit_date, description, status
+         FROM appointments
+         WHERE user_id = ?
+         ORDER BY created_at DESC"
+    );
+    $stmt->execute([$userId]);
+    $appointments = $stmt->fetchAll();
+} catch (RuntimeException $e) {
+    $dbError = $e->getMessage();
+}
+
+$statusLabels = [
+    "new"         => "Nowe",
+    "in_progress" => "W trakcie",
+    "done"        => "Zakończone",
+    "cancelled"   => "Anulowane",
+];
 ?>
 <?php
 $pageTitle = "Panel – AutoSerwis Kowalski";
@@ -17,6 +42,27 @@ require __DIR__ . "/../src/header.php";
             <h2>Witaj, <?php echo htmlspecialchars($username); ?>!</h2>
             <p>Jesteś zalogowany jako <strong><?php echo htmlspecialchars($username); ?></strong>
                (rola: <?php echo htmlspecialchars($role); ?>).</p>
+
+            <h3>Twoje zgłoszenia</h3>
+
+            <?php if ($dbError !== ""): ?>
+                <p class="error"><?php echo htmlspecialchars($dbError); ?></p>
+            <?php elseif (empty($appointments)): ?>
+                <p>Nie masz jeszcze żadnych zgłoszeń.</p>
+            <?php else: ?>
+                <ul>
+                    <?php foreach ($appointments as $appointment): ?>
+                        <li>
+                            <strong><?php echo htmlspecialchars($appointment["visit_date"]); ?></strong>
+                            – <?php echo htmlspecialchars($statusLabels[$appointment["status"]] ?? $appointment["status"]); ?>
+                            <?php if ($appointment["description"] !== null && $appointment["description"] !== ""): ?>
+                                <br><small><?php echo htmlspecialchars($appointment["description"]); ?></small>
+                            <?php endif; ?>
+                        </li>
+                    <?php endforeach; ?>
+                </ul>
+            <?php endif; ?>
+
             <p><em>Tu pojawi się panel administracyjny w kolejnych tygodniach.</em></p>
         </section>
 <?php require __DIR__ . "/../src/footer.php"; ?>
