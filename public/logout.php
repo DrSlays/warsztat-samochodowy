@@ -1,10 +1,8 @@
 <?php
 session_start();
 
-// Очищаем все данные сессии
 $_SESSION = [];
 
-// Удаляем cookie сессии (чтобы браузер не хранил старый ID)
 if (ini_get("session.use_cookies")) {
     $params = session_get_cookie_params();
     setcookie(session_name(), "", time() - 42000,

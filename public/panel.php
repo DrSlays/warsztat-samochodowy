@@ -1,7 +1,6 @@
 <?php
 session_start();
 
-// ЗАЩИТА: если не залогинен — на страницу логина
 if (!isset($_SESSION["user_id"])) {
     header("Location: login.php");
     exit;

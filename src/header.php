@@ -1,5 +1,4 @@
 <?php
-// Запускаем сессию, если ещё не запущена
 if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }
@@ -14,6 +13,9 @@ $currentRole = $_SESSION["role"]     ?? null;
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title><?php echo htmlspecialchars($pageTitle ?? "AutoSerwis Kowalski"); ?></title>
     <link rel="stylesheet" href="style.css">
+    <?php if (!empty($pageStyle)): ?>
+        <link rel="stylesheet" href="<?php echo htmlspecialchars($pageStyle); ?>">
+    <?php endif; ?>
 </head>
 <body>
 

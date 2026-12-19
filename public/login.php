@@ -25,12 +25,10 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
     if (empty($errors)) {
         $user = findUserByUsername($username);
 
-        // ВАЖНО: одинаковое сообщение при неверном логине и пароле —
-        // чтобы не подсказывать злоумышленнику, существует ли такой пользователь
         if ($user === null || !password_verify($password, $user["password_hash"])) {
             $errors["form"] = "Nieprawidłowa nazwa użytkownika lub hasło";
-        } else {
-            // Успешный вход — сохраняем в сессию
+        } else
+        {
             $_SESSION["user_id"]  = $user["id"];
             $_SESSION["username"] = $user["username"];
             $_SESSION["role"]     = $user["role"];

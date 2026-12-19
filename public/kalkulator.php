@@ -1,10 +1,4 @@
 <?php
-// ========================================
-// ЛОГИКА КАЛЬКУЛЯТОРА (выполняется на сервере)
-// ========================================
-
-// Словарь: тип услуги → цена за час (в злотых)
-// Это PHP-массив (аналог объекта в JS, но проще)
 $prices = [
     "mechanika"      => 150,
     "diagnostyka"    => 200,
@@ -12,15 +6,12 @@ $prices = [
     "blacharstwo"    => 220,
 ];
 
-// Переменные для результата — пока пустые
-$result = null;   // null = «пока ничего»
+// Переменные для результата
+$result = null;
 $error  = "";
 
-// Проверяем: пришла ли форма? (метод POST)
-// Если да — обрабатываем
 if ($_SERVER["REQUEST_METHOD"] === "POST") {
 
-    // Берём данные из формы (с защитой от пустых значений)
     $service = $_POST["service"] ?? "";
     $hours   = $_POST["hours"]   ?? "";
 
@@ -30,7 +21,6 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
     } elseif ($hours === "" || !is_numeric($hours) || $hours <= 0) {
         $error = "Podaj liczbę godzin większą od zera.";
     } else {
-        // Всё ок — считаем
         $rate = $prices[$service];
         $result = $rate * $hours;
     }

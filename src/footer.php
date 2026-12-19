@@ -5,5 +5,8 @@
     </footer>
 
     <script src="menu.js"></script>
+    <?php if (!empty($pageScript)): ?>
+        <script src="<?php echo htmlspecialchars($pageScript); ?>"></script>
+    <?php endif; ?>
 </body>
 </html>

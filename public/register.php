@@ -2,7 +2,6 @@
 session_start();
 require_once __DIR__ . "/../src/auth.php";
 
-// Если уже залогинен — на главную
 if (isset($_SESSION["user_id"])) {
     header("Location: index.php");
     exit;
@@ -21,7 +20,6 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
     $password = $_POST["password"]        ?? "";
     $password2 = $_POST["password2"]      ?? "";
 
-    // ---- Валидация ----
 
     if ($username === "") {
         $errors["username"] = "Podaj nazwę użytkownika";
@@ -47,7 +45,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
         $errors["password2"] = "Hasła nie są identyczne";
     }
 
-    // ---- Если ошибок нет — создаём пользователя ----
+    // ---- Jeśli błędów nie ma — tworzymy użytkownika ----
 
     if (empty($errors)) {
         $hash = password_hash($password, PASSWORD_DEFAULT);

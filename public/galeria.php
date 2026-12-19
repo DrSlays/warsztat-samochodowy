@@ -1,14 +1,17 @@
 <?php
+$pageTitle  = "Galeria – AutoSerwis Kowalski";
+$pageStyle  = "assets/css/gallery.css";
+$pageScript = "assets/js/gallery.js";
 require __DIR__ . "/../src/header.php";
 ?>
             <section>
                 <h2>Galeria</h2>
-                    <p class="site-nav">Zobacz nasz warsztat i efekty naszej pracy.</p>
+                <p class="gallery-intro">Zobacz nasz warsztat i efekty naszej pracy. Kliknij zdjęcie, aby powiększyć.</p>
 
-                    <p class="site-nav"><em>(Tu pojawi się interaktywna galeria zdjęć – dodamy ją później, gdy poznamy JavaScript.)</em></p>
+                <div id="gallery-filters" class="gallery-filters" role="group" aria-label="Filtruj zdjęcia"></div>
 
-                <img src="assets/images/warsztat1.jpg" alt="Wnętrze warsztatu" width="400">
-                <img src="assets/images/warsztat2.jpg" alt="Stanowisko diagnostyczne" width="400">
+                <div id="gallery-grid" class="gallery-grid" aria-label="Zdjęcia warsztatu"></div>
+
+                <p id="gallery-empty" class="gallery-empty" hidden>Brak zdjęć w tej kategorii.</p>
             </section>
-
 <?php require __DIR__ . "/../src/footer.php"; ?>

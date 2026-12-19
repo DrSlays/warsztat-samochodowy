@@ -1,13 +1,8 @@
-// ========================================
-// ВАЛИДАЦИЯ ФОРМЫ ЗАПИСИ (первая линия — JS)
-// ========================================
-
 const bookingForm = document.querySelector("#booking-form");
 
 if (bookingForm) {
     bookingForm.addEventListener("submit", function(event) {
-        // НЕ вызываем preventDefault заранее!
-        // Сначала валидируем, и только если есть ошибки — блокируем отправку.
+        // НЕ ВЫЗЫВАЕМ preventDefault ЗАРАНЕЕ!
 
         const nameInput  = document.querySelector("#client-name");
         const emailInput = document.querySelector("#client-email");
@@ -19,7 +14,6 @@ if (bookingForm) {
         const phoneError = document.querySelector("#error-phone");
         const dateError  = document.querySelector("#error-date");
 
-        // Очищаем старые ошибки
         nameError.textContent  = "";
         emailError.textContent = "";
         phoneError.textContent = "";
@@ -50,10 +44,10 @@ if (bookingForm) {
             isValid = false;
         }
 
-        // Если есть ошибки — БЛОКИРУЕМ отправку (форма не уйдёт на сервер)
+        // Jeśli są błędy — BLOKUJEMY wysyłkę.
         if (!isValid) {
             event.preventDefault();
         }
-        // Если всё ок — НИЧЕГО НЕ ДЕЛАЕМ, форма сама уйдёт на PHP
+        // Jeśli wszystko ok — NIC NIE ROBIMY.
     });
 }

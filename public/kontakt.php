@@ -1,11 +1,10 @@
 <?php
 // ========================================
-// ОБРАБОТКА ФОРМЫ ЗАПИСИ (на сервере)
+// ОБРАБОТКА ФОРМЫ ЗАПИСИ
 // ========================================
 
 session_start();
 
-// Значения по умолчанию (чтобы форма не "падала" при первом открытии)
 $name        = "";
 $email       = "";
 $phone       = "";
@@ -13,14 +12,11 @@ $date        = "";
 $description = "";
 $errors      = [];
 
-// Забираем flash-сообщение (покажется один раз после успешной отправки)
 $flash = $_SESSION["flash"] ?? "";
-unset($_SESSION["flash"]);   // сразу удаляем — покажем только один раз
+unset($_SESSION["flash"]);
 
-// Обрабатываем только если форма была отправлена (POST)
 if ($_SERVER["REQUEST_METHOD"] === "POST") {
 
-    // Забираем данные из формы, убираем лишние пробелы
     $name        = trim($_POST["client-name"]  ?? "");
     $email       = trim($_POST["client-email"] ?? "");
     $phone       = trim($_POST["client-phone"] ?? "");
@@ -34,7 +30,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
         $errors["client-name"] = "Podaj imię i nazwisko";
     }
 
-    // 2. Email — проверяем серьёзнее, чем JS
+    // 2. Email
     if ($email === "") {
         $errors["client-email"] = "Podaj adres e-mail";
     } elseif (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
@@ -45,21 +41,19 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
     if ($phone === "") {
         $errors["client-phone"] = "Podaj numer telefonu";
     } else {
-        // убираем всё, кроме цифр, и смотрим длину
         $digits = preg_replace('/[^0-9]/', '', $phone);
         if (strlen($digits) < 9) {
             $errors["client-phone"] = "Numer musi mieć co najmniej 9 cyfr";
         }
     }
 
-    // 4. Дата — не пустая и не в прошлом
+    // 4. Дата
     if ($date === "") {
         $errors["visit-date"] = "Wybierz datę wizyty";
     } elseif ($date < date("Y-m-d")) {
         $errors["visit-date"] = "Data nie może być w przeszłości";
     }
 
-    // ---- Если ошибок нет — сохраняем и перенаправляем ----
 
     if (empty($errors)) {
         $dataDir = __DIR__ . "/../data";
@@ -76,7 +70,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
             "description" => $description,
         ];
 
-        // JSONL: одна строка — один JSON-объект. Легко дописывать и читать.
+        // JSONL: одна строка — один JSON-объект.
         $line = json_encode($entry, JSON_UNESCAPED_UNICODE) . "\n";
         file_put_contents($dataDir . "/zgloszenia.jsonl", $line, FILE_APPEND);
 
