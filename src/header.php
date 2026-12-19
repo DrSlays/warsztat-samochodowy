@@ -34,7 +34,11 @@ $currentRole = $_SESSION["role"]     ?? null;
             <li><a href="kalkulator.php">Kalkulator</a></li>
 
             <?php if ($currentUser !== null): ?>
-                <li><a href="panel.php">Panel (<?php echo e($currentUser); ?>)</a></li>
+                <?php if ($currentRole === "admin"): ?>
+                    <li><a href="admin.php">Panel administratora</a></li>
+                <?php else: ?>
+                    <li><a href="panel.php">Panel (<?php echo e($currentUser); ?>)</a></li>
+                <?php endif; ?>
                 <li>
                     <form method="post" action="logout.php" class="logout-form">
                         <?php echo csrfField(); ?>

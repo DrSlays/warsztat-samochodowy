@@ -5,7 +5,9 @@ require_once __DIR__ . "/../src/auth.php";
 startSecureSession();
 
 if (isset($_SESSION["user_id"])) {
-    header("Location: index.php");
+    // Zalogowany administrator wraca do swojego panelu, klient na stronę główną
+    $redirect = ($_SESSION["role"] ?? "client") === "admin" ? "admin.php" : "index.php";
+    header("Location: " . $redirect);
     exit;
 }
 
@@ -47,7 +49,9 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                     $_SESSION["username"] = $user["username"];
                     $_SESSION["role"]     = $user["role"] ?? "client";
 
-                    header("Location: index.php");
+                    // Administrator od razu trafia do panelu administracyjnego
+                    $redirect = $_SESSION["role"] === "admin" ? "admin.php" : "index.php";
+                    header("Location: " . $redirect);
                     exit;
                 }
             } catch (RuntimeException $e) {

@@ -45,6 +45,14 @@ require __DIR__ . "/../src/header.php";
             <p>Jesteś zalogowany jako <strong><?php echo htmlspecialchars($username); ?></strong>
                (rola: <?php echo htmlspecialchars($role); ?>).</p>
 
+            <?php if ($role === "admin"): ?>
+                <p style="margin-bottom: 18px;">
+                    <a href="admin.php" class="btn-submit" style="display: inline-block; text-decoration: none;">
+                        Przejdź do panelu administratora
+                    </a>
+                </p>
+            <?php endif; ?>
+
             <h3>Twoje zgłoszenia</h3>
 
             <?php if ($dbError !== ""): ?>
@@ -65,6 +73,8 @@ require __DIR__ . "/../src/header.php";
                 </ul>
             <?php endif; ?>
 
-            <p><em>Tu pojawi się panel administracyjny w kolejnych tygodniach.</em></p>
+            <?php if ($role !== "admin"): ?>
+                <p><em>Masz pytania dotyczące zgłoszenia? Skontaktuj się z warsztatem przez stronę <a href="kontakt.php">Kontakt</a>.</em></p>
+            <?php endif; ?>
         </section>
 <?php require __DIR__ . "/../src/footer.php"; ?>
