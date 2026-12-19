@@ -36,9 +36,9 @@ CREATE TABLE IF NOT EXISTS `appointments` (
     `status`      ENUM('new', 'in_progress', 'done', 'cancelled') NOT NULL DEFAULT 'new',
     `created_at`  TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (`id`),
-    KEY `idx_appointments_user_id` (`user_id`),
+    KEY `idx_appointments_user_created` (`user_id`, `created_at`),
     KEY `idx_appointments_visit_date` (`visit_date`),
-    KEY `idx_appointments_status` (`status`),
+    KEY `idx_appointments_status_visit` (`status`, `visit_date`),
     KEY `idx_appointments_created_at` (`created_at`),
     CONSTRAINT `fk_appointments_user`
         FOREIGN KEY (`user_id`) REFERENCES `users` (`id`)

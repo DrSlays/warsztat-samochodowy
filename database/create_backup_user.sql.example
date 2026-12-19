@@ -1,0 +1,24 @@
+-- ============================================================
+--  Создание отдельного пользователя MySQL для резервных копий
+--  (mysqldump). Прав на изменение данных у него нет.
+--
+--  1. Скопируйте файл, замените __DB_PASSWORD__ на надёжный пароль.
+--  2. Выполните под root в phpMyAdmin (вкладка SQL) или:
+--       mysql -u root < create_backup_user.sql
+--  3. Те же логин и пароль укажите в .env (BACKUP_USER, BACKUP_PASS).
+-- ============================================================
+
+CREATE USER IF NOT EXISTS 'warsztat_backup'@'localhost' IDENTIFIED BY '__DB_PASSWORD__';
+ALTER USER 'warsztat_backup'@'localhost' IDENTIFIED BY '__DB_PASSWORD__';
+
+CREATE USER IF NOT EXISTS 'warsztat_backup'@'127.0.0.1' IDENTIFIED BY '__DB_PASSWORD__';
+ALTER USER 'warsztat_backup'@'127.0.0.1' IDENTIFIED BY '__DB_PASSWORD__';
+
+-- SELECT        — читать данные таблиц
+-- LOCK TABLES   — mysqldump при необходимости блокирует таблицы
+-- SHOW VIEW     — читать определения представлений
+-- EVENT/TRIGGER — выгружать события и триггеры (--events --triggers)
+GRANT SELECT, LOCK TABLES, SHOW VIEW, EVENT, TRIGGER ON `warsztat`.* TO 'warsztat_backup'@'localhost';
+GRANT SELECT, LOCK TABLES, SHOW VIEW, EVENT, TRIGGER ON `warsztat`.* TO 'warsztat_backup'@'127.0.0.1';
+
+FLUSH PRIVILEGES;
