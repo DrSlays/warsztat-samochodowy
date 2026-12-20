@@ -5,36 +5,24 @@
 // ============================================================
 
 require_once __DIR__ . "/../src/security.php";
+require_once __DIR__ . "/../src/auth.php";
+require_once __DIR__ . "/../src/users.php";
 require_once __DIR__ . "/../src/db.php";
 require_once __DIR__ . "/../src/appointments.php";
 
 startSecureSession();
 
-if (!isset($_SESSION["user_id"])) {
-    header("Location: login.php");
-    exit;
-}
 
+requireAdmin();
+
+$currentUserId = (int)$_SESSION["user_id"];
 $adminUsername = (string)($_SESSION["username"] ?? "administrator");
-$adminRole     = (string)($_SESSION["role"] ?? "client");
-
-// Zwykły klient nie ma dostępu do panelu administracyjnego
-if ($adminRole !== "admin") {
-    header("Location: panel.php");
-    exit;
-}
 
 $statusLabels  = appointmentStatusLabels();
 $statusClasses = appointmentStatusClasses();
+$roleLabels    = userRoleLabels();
 
-$roleLabels = [
-    "admin"  => "Administrator",
-    "client" => "Klient",
-];
 
-/**
- * Извлекает положительный целочисленный ID из GET/POST.
- */
 function adminIdFromInput($value): int {
     if (is_int($value)) {
         return $value > 0 ? $value : 0;
@@ -48,7 +36,7 @@ function adminIdFromInput($value): int {
 }
 
 $flash        = takeFlash();
-$view         = "list";   // list | create | edit | delete | notfound
+$view         = "list";   // list | create | edit | delete | notfound | user-create | user-edit | user-delete | user-notfound
 $formMode     = null;     // create | edit
 $formData     = [];
 $formErrors   = [];
@@ -56,12 +44,154 @@ $formUsers    = [];
 $deleteRecord = null;
 $dbError      = "";
 
+// Stan formularza użytkownika (tworzenie / edycja / usuwanie)
+$userMode         = null;
+$userData         = [];
+$userErrors       = [];
+$userDeleteRecord = null;
+
 // ============================================================
 //  POST: zapis (dodanie / edycja) oraz usuwanie zgłoszenia
 // ============================================================
 if ($_SERVER["REQUEST_METHOD"] === "POST") {
     $formType = isset($_POST["form"]) && is_string($_POST["form"]) ? $_POST["form"] : "";
     $csrf     = isset($_POST["csrf_token"]) && is_string($_POST["csrf_token"]) ? $_POST["csrf_token"] : null;
+
+    // ---- Użytkownicy: dodawanie / edycja ----
+    if ($formType === "user-save") {
+        $userEditId = adminIdFromInput($_POST["id"] ?? null);
+        $isUserEdit = $userEditId > 0;
+        $userMode   = $isUserEdit ? "edit" : "create";
+        $view       = $isUserEdit ? "user-edit" : "user-create";
+
+        $scalarPost = static function (string $key): string {
+            $value = $_POST[$key] ?? "";
+            return is_scalar($value) ? trim((string)$value) : "";
+        };
+
+        $userData = [
+            "id"        => $userEditId,
+            "username"  => $scalarPost("username"),
+            "email"     => $scalarPost("email"),
+            "role"      => $scalarPost("role"),
+            "password"  => is_string($_POST["password"] ?? null) ? $_POST["password"] : "",
+            "password2" => is_string($_POST["password2"] ?? null) ? $_POST["password2"] : "",
+        ];
+
+        if (!isValidCsrfToken($csrf)) {
+            $userErrors["form"] = "Nieprawidłowe lub wygasłe żądanie. Odśwież stronę i spróbuj ponownie.";
+        } else {
+            $canSaveUser = true;
+            $existingUser = null;
+
+            if ($isUserEdit) {
+                try {
+                    $existingUser = findUserById($userEditId);
+                    if ($existingUser === null) {
+                        $view = "user-notfound";
+                        $canSaveUser = false;
+                        http_response_code(404);
+                    }
+                } catch (RuntimeException $e) {
+                    $canSaveUser = false;
+                    $userErrors["form"] = $e->getMessage();
+                }
+            }
+
+            if ($canSaveUser && $isUserEdit && $userEditId === $currentUserId) {
+                $userData["role"] = (string)($existingUser["role"] ?? "admin");
+            }
+
+            if ($canSaveUser) {
+                [$data, $validationErrors] = validateAdminUserData($userData, $isUserEdit, $userEditId);
+                $userErrors = $validationErrors;
+
+                // Ostatni administrator nie może stracić roli
+                if (
+                    $isUserEdit
+                    && empty($userErrors)
+                    && ($existingUser["role"] ?? "") === "admin"
+                    && $data["role"] !== "admin"
+                ) {
+                    try {
+                        if (countAdmins() <= 1) {
+                            $userErrors["role"] = "Nie można odebrać roli ostatniemu administratorowi — najpierw nadaj ją innemu kontu.";
+                        }
+                    } catch (RuntimeException $e) {
+                        $userErrors["form"] = $e->getMessage();
+                    }
+                }
+
+                if (empty($userErrors)) {
+                    try {
+                        if ($isUserEdit) {
+                            updateAdminUser($userEditId, $data["username"], $data["email"], $data["role"]);
+                            if ($data["password"] !== "") {
+                                updateAdminUserPassword($userEditId, password_hash($data["password"], PASSWORD_DEFAULT));
+                            }
+                            setFlash("success", "Zapisano zmiany w koncie „" . $data["username"] . "” (#$userEditId).");
+                            header("Location: admin.php#uzytkownicy");
+                            exit;
+                        }
+
+                        $newUserId = addUser(
+                            $data["username"],
+                            $data["email"],
+                            password_hash($data["password"], PASSWORD_DEFAULT),
+                            $data["role"]
+                        );
+                        setFlash("success", "Dodano nowe konto „" . $data["username"] . "” (#$newUserId).");
+                        header("Location: admin.php#uzytkownicy");
+                        exit;
+                    } catch (RuntimeException $e) {
+                        $userErrors["form"] = $e->getMessage();
+                    }
+                }
+
+                // Po błędzie walidacji zachowujemy wpisane dane
+                $userData["username"]  = $data["username"];
+                $userData["email"]     = $data["email"];
+                $userData["role"]      = $data["role"];
+                $userData["password"]  = "";
+                $userData["password2"] = "";
+            }
+        }
+    }
+
+    // ---- Użytkownicy: usuwanie konta ----
+    if ($formType === "user-delete") {
+        $deleteUserId = adminIdFromInput($_POST["id"] ?? null);
+
+        if (!isValidCsrfToken($csrf)) {
+            setFlash("error", "Nieprawidłowe lub wygasłe żądanie. Odśwież stronę i spróbuj ponownie.");
+        } elseif ($deleteUserId <= 0) {
+            setFlash("error", "Nieprawidłowy identyfikator użytkownika.");
+        } elseif ($deleteUserId === $currentUserId) {
+            setFlash("error", "Nie możesz usunąć własnego konta, będąc zalogowanym.");
+        } else {
+            try {
+                $target = findUserById($deleteUserId);
+
+                if ($target === null) {
+                    setFlash("error", "Nie znaleziono użytkownika #$deleteUserId — mógł zostać już usunięty.");
+                } elseif ($target["role"] === "admin" && countAdmins() <= 1) {
+                    setFlash("error", "Nie można usunąć ostatniego administratora.");
+                } elseif (deleteAdminUser($deleteUserId)) {
+                    setFlash(
+                        "success",
+                        "Konto „" . $target["username"] . "” (#$deleteUserId) zostało usunięte. Powiązane zgłoszenia pozostały w bazie jako zgłoszenia gościa."
+                    );
+                } else {
+                    setFlash("error", "Nie znaleziono użytkownika #$deleteUserId — mógł zostać już usunięty.");
+                }
+            } catch (RuntimeException $e) {
+                setFlash("error", $e->getMessage());
+            }
+        }
+
+        header("Location: admin.php#uzytkownicy");
+        exit;
+    }
 
     // ---- Usuwanie: tylko POST + CSRF + PRG ----
     if ($formType === "appointment-delete") {
@@ -203,6 +333,66 @@ if ($_SERVER["REQUEST_METHOD"] !== "POST") {
             $view         = "delete";
             $deleteRecord = $record;
         }
+    } elseif ($rawAction === "user-create") {
+        $view     = "user-create";
+        $userMode = "create";
+        $userData = [
+            "id"       => 0,
+            "username" => "",
+            "email"    => "",
+            "role"     => "client",
+        ];
+    } elseif ($rawAction === "user-edit" || $rawAction === "user-delete") {
+        $userIdRoute = adminIdFromInput($_GET["id"] ?? null);
+        $userRecord  = null;
+
+        if ($userIdRoute > 0) {
+            try {
+                $userRecord = findUserById($userIdRoute);
+            } catch (RuntimeException $e) {
+                $dbError = $e->getMessage();
+            }
+        }
+
+        if ($userRecord === null) {
+            $view = "user-notfound";
+            if ($dbError === "") {
+                http_response_code(404);
+            }
+        } elseif ($rawAction === "user-edit") {
+            $view     = "user-edit";
+            $userMode = "edit";
+            $userData = [
+                "id"       => (int)$userRecord["id"],
+                "username" => (string)$userRecord["username"],
+                "email"    => (string)$userRecord["email"],
+                "role"     => (string)$userRecord["role"],
+            ];
+        } else {
+            // Ochrona konta bieżącego administratora i ostatniego administratora
+            if ($userIdRoute === $currentUserId) {
+                setFlash("error", "Nie możesz usunąć własnego konta, będąc zalogowanym.");
+                header("Location: admin.php#uzytkownicy");
+                exit;
+            }
+
+            if ((string)$userRecord["role"] === "admin") {
+                try {
+                    if (countAdmins() <= 1) {
+                        setFlash("error", "Nie można usunąć ostatniego administratora.");
+                        header("Location: admin.php#uzytkownicy");
+                        exit;
+                    }
+                } catch (RuntimeException $e) {
+                    if ($dbError === "") {
+                        $dbError = $e->getMessage();
+                    }
+                }
+            }
+
+            $view             = "user-delete";
+            $userDeleteRecord = $userRecord;
+        }
     }
 }
 
@@ -221,6 +411,19 @@ $pageRaw = $_GET["page"] ?? "1";
 $page    = is_scalar($pageRaw) ? max(1, (int)$pageRaw) : 1;
 $perPage = 10;
 
+// ---- Filtry listy użytkowników (GET) ----
+$userSearch = isset($_GET["uq"]) && is_string($_GET["uq"]) ? trim($_GET["uq"]) : "";
+if (mb_strlen($userSearch) > 100) {
+    $userSearch = mb_substr($userSearch, 0, 100);
+}
+
+$userFilterRole = isset($_GET["urole"]) && is_string($_GET["urole"]) ? trim($_GET["urole"]) : "";
+if (!array_key_exists($userFilterRole, $roleLabels)) {
+    $userFilterRole = "";
+}
+
+$hasUserFilters = $userSearch !== "" || $userFilterRole !== "";
+
 $counts = [
     "new"         => 0,
     "in_progress" => 0,
@@ -233,6 +436,7 @@ $filteredTotal = 0;
 $pages = 1;
 $appointments = [];
 $users = [];
+$filteredUsersTotal = 0;
 
 try {
     $pdo = getDb();
@@ -282,12 +486,16 @@ try {
     $listStmt->execute($params);
     $appointments = $listStmt->fetchAll();
 
-    $users = $pdo->query(
-        "SELECT id, username, email, role, created_at
-         FROM users
-         ORDER BY created_at DESC, id DESC
-         LIMIT 6"
-    )->fetchAll();
+} catch (RuntimeException $e) {
+    if ($dbError === "") {
+        $dbError = $e->getMessage();
+    }
+}
+
+// Lista użytkowników z wyszukiwaniem i filtrem roli
+try {
+    $users = listAdminUsers($userSearch, $userFilterRole);
+    $filteredUsersTotal = count($users);
 } catch (RuntimeException $e) {
     if ($dbError === "") {
         $dbError = $e->getMessage();
@@ -306,9 +514,13 @@ if ($formMode !== null) {
 
 $isList            = $view === "list";
 $isAppointmentView = in_array($view, ["create", "edit", "delete", "notfound"], true);
+$isUserView        = in_array($view, ["user-create", "user-edit", "user-delete", "user-notfound"], true);
 $currentRecordId   = $view === "edit"
     ? (int)($formData["id"] ?? 0)
     : ($deleteRecord !== null ? (int)$deleteRecord["id"] : 0);
+$currentUserIdRoute = $view === "user-edit"
+    ? (int)($userData["id"] ?? 0)
+    : ($userDeleteRecord !== null ? (int)$userDeleteRecord["id"] : 0);
 
 $topbarTitle   = "Pulpit";
 $documentTitle = "Panel administracyjny – AutoSerwis Kowalski";
@@ -321,6 +533,14 @@ if ($view === "create") {
     $topbarTitle = "Usuwanie zgłoszenia #" . $currentRecordId;
 } elseif ($view === "notfound") {
     $topbarTitle = "Nie znaleziono zgłoszenia";
+} elseif ($view === "user-create") {
+    $topbarTitle = "Nowy użytkownik";
+} elseif ($view === "user-edit") {
+    $topbarTitle = "Edycja użytkownika #" . $currentUserIdRoute;
+} elseif ($view === "user-delete") {
+    $topbarTitle = "Usuwanie użytkownika #" . $currentUserIdRoute;
+} elseif ($view === "user-notfound") {
+    $topbarTitle = "Nie znaleziono użytkownika";
 }
 
 if ($view !== "list") {
@@ -447,7 +667,7 @@ $allLabel = adminPlural($totalAppointments, "zgłoszenie", "zgłoszenia", "zgło
                     </a>
                 </li>
                 <li>
-                    <a href="admin.php#uzytkownicy" class="admin-nav__link">
+                    <a href="admin.php#uzytkownicy" class="admin-nav__link<?php echo $isUserView ? " is-active" : ""; ?>"<?php echo $isUserView ? ' aria-current="page"' : ""; ?>>
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                             <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/>
                             <circle cx="9" cy="7" r="4"/>
@@ -851,11 +1071,61 @@ $allLabel = adminPlural($totalAppointments, "zgłoszenie", "zgłoszenia", "zgło
 
                 <div class="admin-card__head">
                     <div>
-                        <h2 id="users-title">Użytkownicy</h2>
-                        <p>Ostatnio zarejestrowane konta w serwisie.</p>
+                        <h2 id="users-title">Użytkownicy i uprawnienia</h2>
+                        <p>Twórz konta, zmieniaj role i usuwaj użytkowników. Administrator widzi cały panel, klient ma dostęp tylko do swojego panelu zgłoszeń.</p>
                     </div>
-                    <span class="admin-pill"><?php echo $totalUsers; ?> <?php echo e(adminPlural($totalUsers, "konto", "konta", "kont")); ?></span>
+                    <div class="admin-card__actions">
+                        <span class="admin-pill">
+                            <?php echo $filteredUsersTotal; ?> z <?php echo $totalUsers; ?> <?php echo e(adminPlural($totalUsers, "konto", "konta", "kont")); ?>
+                        </span>
+                        <a href="admin.php?action=user-create" class="admin-btn admin-btn--primary admin-btn--sm">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+                                <path d="M12 5v14M5 12h14"/>
+                            </svg>
+                            Dodaj użytkownika
+                        </a>
+                    </div>
                 </div>
+
+                <form method="get" action="admin.php#uzytkownicy" class="admin-filters" role="search">
+                    <div class="admin-field admin-field--search">
+                        <label for="filter-uq">Szukaj użytkownika</label>
+                        <div class="admin-input-wrap">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <circle cx="11" cy="11" r="7"/>
+                                <path d="m20 20-3.5-3.5"/>
+                            </svg>
+                            <input type="search" id="filter-uq" name="uq"
+                                   value="<?php echo e($userSearch); ?>"
+                                   placeholder="Nazwa użytkownika lub e-mail..."
+                                   maxlength="100" autocomplete="off">
+                        </div>
+                    </div>
+
+                    <div class="admin-field">
+                        <label for="filter-urole">Rola</label>
+                        <select id="filter-urole" name="urole">
+                            <option value="">Wszystkie role</option>
+                            <?php foreach ($roleLabels as $roleValue => $roleLabel): ?>
+                                <option value="<?php echo e($roleValue); ?>"<?php echo $userFilterRole === $roleValue ? " selected" : ""; ?>>
+                                    <?php echo e($roleLabel); ?>
+                                </option>
+                            <?php endforeach; ?>
+                        </select>
+                    </div>
+
+                    <div class="admin-filters__actions">
+                        <button type="submit" class="admin-btn admin-btn--primary">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+                                <path d="M4 6h16M7 12h10M10 18h4"/>
+                            </svg>
+                            Filtruj
+                        </button>
+                        <?php if ($hasUserFilters): ?>
+                            <a href="admin.php#uzytkownicy" class="admin-btn admin-btn--ghost">Wyczyść</a>
+                        <?php endif; ?>
+                    </div>
+                </form>
 
                 <?php if (empty($users)): ?>
                     <div class="admin-empty">
@@ -867,27 +1137,43 @@ $allLabel = adminPlural($totalAppointments, "zgłoszenie", "zgłoszenia", "zgło
                                 <path d="M16 3.13a4 4 0 0 1 0 7.75"/>
                             </svg>
                         </span>
-                        <h3>Brak użytkowników</h3>
-                        <p>Konta zarejestrowane na stronie pojawią się w tym miejscu.</p>
+                        <h3><?php echo $hasUserFilters ? "Brak wyników" : "Brak użytkowników"; ?></h3>
+                        <p>
+                            <?php if ($hasUserFilters): ?>
+                                Żadne konto nie pasuje do wybranych filtrów. Zmień frazę lub wyczyść filtry.
+                            <?php else: ?>
+                                Konta zarejestrowane na stronie pojawią się w tym miejscu.
+                            <?php endif; ?>
+                        </p>
+                        <?php if ($hasUserFilters): ?>
+                            <a href="admin.php#uzytkownicy" class="admin-btn admin-btn--secondary">Pokaż wszystkich użytkowników</a>
+                        <?php else: ?>
+                            <a href="admin.php?action=user-create" class="admin-btn admin-btn--primary">Dodaj pierwsze konto</a>
+                        <?php endif; ?>
                     </div>
                 <?php else: ?>
                     <div class="admin-table-wrap">
                         <table class="admin-table admin-table--users">
-                            <caption class="sr-only">Ostatnio zarejestrowani użytkownicy</caption>
+                            <caption class="sr-only">Lista użytkowników i ich ról</caption>
                             <thead>
                                 <tr>
                                     <th scope="col">Użytkownik</th>
                                     <th scope="col">E-mail</th>
                                     <th scope="col">Rola</th>
+                                    <th scope="col">Zgłoszenia</th>
                                     <th scope="col">Dołączył</th>
+                                    <th scope="col">Akcje</th>
                                 </tr>
                             </thead>
                             <tbody>
                                 <?php foreach ($users as $user): ?>
                                     <?php
-                                    $userRole = (string)$user["role"];
+                                    $listUserId    = (int)$user["id"];
+                                    $userRole      = (string)$user["role"];
                                     $userRoleLabel = $roleLabels[$userRole] ?? $userRole;
                                     $userRoleClass = $userRole === "admin" ? "is-admin" : "is-client";
+                                    $isOwnAccount  = $listUserId === $currentUserId;
+                                    $userAppointments = (int)($user["appointments_count"] ?? 0);
                                     ?>
                                     <tr>
                                         <td>
@@ -897,7 +1183,10 @@ $allLabel = adminPlural($totalAppointments, "zgłoszenie", "zgłoszenia", "zgło
                                                 </span>
                                                 <div>
                                                     <strong><?php echo e((string)$user["username"]); ?></strong>
-                                                    <span class="admin-client__meta">ID: #<?php echo (int)$user["id"]; ?></span>
+                                                    <?php if ($isOwnAccount): ?>
+                                                        <span class="role-badge is-admin">Twoje konto</span>
+                                                    <?php endif; ?>
+                                                    <span class="admin-client__meta">ID: #<?php echo $listUserId; ?></span>
                                                 </div>
                                             </div>
                                         </td>
@@ -912,7 +1201,36 @@ $allLabel = adminPlural($totalAppointments, "zgłoszenie", "zgłoszenia", "zgło
                                             </span>
                                         </td>
                                         <td>
+                                            <span class="admin-pill"><?php echo $userAppointments; ?></span>
+                                        </td>
+                                        <td>
                                             <span class="admin-date"><?php echo e(adminFormatDate((string)$user["created_at"])); ?></span>
+                                        </td>
+                                        <td class="admin-cell-actions">
+                                            <div class="admin-row-actions">
+                                                <a class="admin-icon-btn"
+                                                   href="admin.php?action=user-edit&amp;id=<?php echo $listUserId; ?>"
+                                                   aria-label="Edytuj użytkownika <?php echo e((string)$user["username"]); ?>"
+                                                   title="Edytuj">
+                                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                                        <path d="M12 20h9"/>
+                                                        <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7.5 18.5 3 20l1.5-4.5Z"/>
+                                                    </svg>
+                                                </a>
+                                                <?php if (!$isOwnAccount): ?>
+                                                    <a class="admin-icon-btn admin-icon-btn--danger"
+                                                       href="admin.php?action=user-delete&amp;id=<?php echo $listUserId; ?>"
+                                                       aria-label="Usuń użytkownika <?php echo e((string)$user["username"]); ?>"
+                                                       title="Usuń">
+                                                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                                            <path d="M4 7h16"/>
+                                                            <path d="M9 7V4h6v3"/>
+                                                            <path d="M6 7l1 13h10l1-13"/>
+                                                            <path d="M10 11v6M14 11v6"/>
+                                                        </svg>
+                                                    </a>
+                                                <?php endif; ?>
+                                            </div>
                                         </td>
                                     </tr>
                                 <?php endforeach; ?>
@@ -1102,6 +1420,161 @@ $allLabel = adminPlural($totalAppointments, "zgłoszenie", "zgłoszenia", "zgło
                     </form>
                 </section>
 
+            <?php elseif ($view === "user-create" || $view === "user-edit"): ?>
+                <?php
+                $userFormId     = (int)($userData["id"] ?? 0);
+                $isUserFormEdit = $userMode === "edit";
+                $isSelfEdit     = $isUserFormEdit && $userFormId === $currentUserId;
+
+                $uFieldDescribe = static function (string $field) use ($userErrors): string {
+                    return isset($userErrors[$field])
+                        ? ' aria-invalid="true" aria-describedby="uerr-' . e($field) . '"'
+                        : '';
+                };
+                $uFieldError = static function (string $field) use ($userErrors): string {
+                    return isset($userErrors[$field])
+                        ? '<span class="admin-form__error" id="uerr-' . e($field) . '">' . e($userErrors[$field]) . '</span>'
+                        : '';
+                };
+                $uFieldInvalid = static function (string $field) use ($userErrors): string {
+                    return isset($userErrors[$field]) ? "is-invalid" : "";
+                };
+                ?>
+
+                <div class="admin-page-head">
+                    <div>
+                        <p class="admin-eyebrow">Użytkownicy</p>
+                        <h1><?php echo $isUserFormEdit ? "Edytuj użytkownika #" . $userFormId : "Nowy użytkownik"; ?></h1>
+                        <p>Uzupełnij dane konta i nadaj rolę. Pola oznaczone * są wymagane.</p>
+                    </div>
+                    <a href="admin.php#uzytkownicy" class="admin-btn admin-btn--secondary">
+                        ← Wróć do listy
+                    </a>
+                </div>
+
+                <section class="admin-card admin-form-card" aria-labelledby="user-form-title">
+                    <div class="admin-card__head">
+                        <div>
+                            <h2 id="user-form-title"><?php echo $isUserFormEdit ? "Dane konta" : "Formularz użytkownika"; ?></h2>
+                            <p>Hasło jest przechowywane wyłącznie jako bezpieczny hash (password_hash).</p>
+                        </div>
+                        <span class="admin-pill"><?php echo $isUserFormEdit ? "Edycja #" . $userFormId : "Nowe konto"; ?></span>
+                    </div>
+
+                    <form method="post" action="admin.php" class="admin-form">
+                        <input type="hidden" name="form" value="user-save">
+                        <input type="hidden" name="id" value="<?php echo $userFormId; ?>">
+                        <?php echo csrfField(); ?>
+
+                        <?php if (isset($userErrors["form"])): ?>
+                            <div class="admin-alert admin-alert--error admin-form__alert" role="alert">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <circle cx="12" cy="12" r="9"/>
+                                    <path d="M12 8v5M12 16h.01"/>
+                                </svg>
+                                <span><?php echo e($userErrors["form"]); ?></span>
+                            </div>
+                        <?php endif; ?>
+
+                        <fieldset class="admin-form__fieldset">
+                            <legend>Dane logowania</legend>
+                            <div class="admin-form__grid">
+
+                                <div class="admin-form__field">
+                                    <label for="user-username">Nazwa użytkownika <span class="admin-form__required" aria-hidden="true">*</span></label>
+                                    <input type="text" id="user-username" name="username"
+                                           value="<?php echo e((string)($userData["username"] ?? "")); ?>"
+                                           minlength="3" maxlength="30" required autocomplete="off"
+                                           placeholder="np. anna_k"
+                                           class="<?php echo $uFieldInvalid("username"); ?>"<?php echo $uFieldDescribe("username"); ?>>
+                                    <span class="admin-form__hint">3–30 znaków, unikalna nazwa logowania.</span>
+                                    <?php echo $uFieldError("username"); ?>
+                                </div>
+
+                                <div class="admin-form__field">
+                                    <label for="user-email">Adres e-mail <span class="admin-form__required" aria-hidden="true">*</span></label>
+                                    <input type="email" id="user-email" name="email"
+                                           value="<?php echo e((string)($userData["email"] ?? "")); ?>"
+                                           maxlength="150" required autocomplete="off"
+                                           placeholder="np. anna@przyklad.pl"
+                                           class="<?php echo $uFieldInvalid("email"); ?>"<?php echo $uFieldDescribe("email"); ?>>
+                                    <span class="admin-form__hint">Unikalny adres, używany do logowania i kontaktu.</span>
+                                    <?php echo $uFieldError("email"); ?>
+                                </div>
+
+                                <div class="admin-form__field">
+                                    <label for="user-password"><?php echo $isUserFormEdit ? "Nowe hasło (opcjonalnie)" : "Hasło"; ?> <?php if (!$isUserFormEdit): ?><span class="admin-form__required" aria-hidden="true">*</span><?php endif; ?></label>
+                                    <input type="password" id="user-password" name="password"
+                                           minlength="6" maxlength="200" autocomplete="new-password"
+                                           <?php echo $isUserFormEdit ? "" : "required"; ?>
+                                           class="<?php echo $uFieldInvalid("password"); ?>"<?php echo $uFieldDescribe("password"); ?>>
+                                    <span class="admin-form__hint">
+                                        <?php echo $isUserFormEdit ? "Pozostaw puste, aby nie zmieniać hasła." : "Minimum 6 znaków."; ?>
+                                    </span>
+                                    <?php echo $uFieldError("password"); ?>
+                                </div>
+
+                                <div class="admin-form__field">
+                                    <label for="user-password2"><?php echo $isUserFormEdit ? "Powtórz nowe hasło" : "Powtórz hasło"; ?> <?php if (!$isUserFormEdit): ?><span class="admin-form__required" aria-hidden="true">*</span><?php endif; ?></label>
+                                    <input type="password" id="user-password2" name="password2"
+                                           minlength="6" maxlength="200" autocomplete="new-password"
+                                           class="<?php echo $uFieldInvalid("password2"); ?>"<?php echo $uFieldDescribe("password2"); ?>>
+                                    <span class="admin-form__hint"><?php echo $isUserFormEdit ? "Wypełnij tylko przy zmianie hasła." : "Wpisz hasło ponownie."; ?></span>
+                                    <?php echo $uFieldError("password2"); ?>
+                                </div>
+
+                            </div>
+                        </fieldset>
+
+                        <fieldset class="admin-form__fieldset">
+                            <legend>Rola i uprawnienia</legend>
+                            <div class="admin-form__grid">
+
+                                <div class="admin-form__field">
+                                    <label for="user-role">Rola <span class="admin-form__required" aria-hidden="true">*</span></label>
+                                    <select id="user-role" name="role"
+                                            class="<?php echo $uFieldInvalid("role"); ?>"<?php echo $uFieldDescribe("role"); ?><?php echo $isSelfEdit ? " disabled" : ""; ?>>
+                                        <?php foreach ($roleLabels as $roleValue => $roleLabel): ?>
+                                            <option value="<?php echo e($roleValue); ?>"<?php echo ((string)($userData["role"] ?? "client") === $roleValue) ? " selected" : ""; ?>>
+                                                <?php echo e($roleLabel); ?>
+                                            </option>
+                                        <?php endforeach; ?>
+                                    </select>
+                                    <?php echo $uFieldError("role"); ?>
+                                    <?php if ($isSelfEdit): ?>
+                                        <span class="admin-form__hint">Nie możesz zmienić własnej roli — chroni to panel przed utratą ostatniego administratora. Zmiany nazwy, e-maila i hasła są dozwolone.</span>
+                                    <?php else: ?>
+                                        <span class="admin-form__hint"><strong>Administrator</strong> — pełny dostęp do panelu i zarządzania kontami. <strong>Klient</strong> — dostęp tylko do własnego panelu zgłoszeń.</span>
+                                    <?php endif; ?>
+                                </div>
+
+                            </div>
+                        </fieldset>
+
+                        <div class="admin-form__actions">
+                            <button type="submit" class="admin-btn admin-btn--primary">
+                                <?php if ($isUserFormEdit): ?>
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                        <path d="M5 12.5 9.5 17 19 7.5"/>
+                                    </svg>
+                                    Zapisz zmiany
+                                <?php else: ?>
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+                                        <path d="M12 5v14M5 12h14"/>
+                                    </svg>
+                                    Dodaj użytkownika
+                                <?php endif; ?>
+                            </button>
+                            <a href="admin.php#uzytkownicy" class="admin-btn admin-btn--secondary">Anuluj</a>
+                            <?php if ($isUserFormEdit && !$isSelfEdit): ?>
+                                <a href="admin.php?action=user-delete&amp;id=<?php echo $userFormId; ?>" class="admin-btn admin-btn--ghost admin-btn--danger-ghost">
+                                    Usuń konto
+                                </a>
+                            <?php endif; ?>
+                        </div>
+                    </form>
+                </section>
+
             <?php elseif ($view === "delete" && $deleteRecord !== null): ?>
                 <?php
                 $deleteId          = (int)$deleteRecord["id"];
@@ -1200,6 +1673,132 @@ $allLabel = adminPlural($totalAppointments, "zgłoszenie", "zgłoszenia", "zgło
                         </button>
                         <a href="admin.php#zgloszenia" class="admin-btn admin-btn--secondary">Anuluj</a>
                     </form>
+                </section>
+
+            <?php elseif ($view === "user-delete" && $userDeleteRecord !== null): ?>
+                <?php
+                $deleteUserAccountId   = (int)$userDeleteRecord["id"];
+                $deleteUserUsername    = (string)$userDeleteRecord["username"];
+                $deleteUserEmail       = (string)$userDeleteRecord["email"];
+                $deleteUserRole        = (string)$userDeleteRecord["role"];
+                $deleteUserRoleLabel   = $roleLabels[$deleteUserRole] ?? $deleteUserRole;
+                $deleteUserRoleClass   = $deleteUserRole === "admin" ? "is-admin" : "is-client";
+                $deleteUserAppts       = 0;
+                try {
+                    $deleteUserAppts = countUserAppointments($deleteUserAccountId);
+                } catch (RuntimeException $e) {
+                    if ($dbError === "") {
+                        $dbError = $e->getMessage();
+                    }
+                }
+                ?>
+
+                <div class="admin-page-head">
+                    <div>
+                        <p class="admin-eyebrow">Użytkownicy</p>
+                        <h1>Usuń użytkownika #<?php echo $deleteUserAccountId; ?></h1>
+                        <p>Sprawdź dane konta przed potwierdzeniem. Usunięcie konta jest nieodwracalne.</p>
+                    </div>
+                    <a href="admin.php#uzytkownicy" class="admin-btn admin-btn--secondary">
+                        ← Wróć do listy
+                    </a>
+                </div>
+
+                <section class="admin-card admin-confirm" aria-labelledby="user-delete-title">
+                    <div class="admin-confirm__head">
+                        <span class="admin-confirm__icon" aria-hidden="true">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/>
+                                <circle cx="9" cy="7" r="4"/>
+                                <path d="m17 8 5 5M22 8l-5 5"/>
+                            </svg>
+                        </span>
+                        <div>
+                            <h2 id="user-delete-title">Czy na pewno usunąć to konto?</h2>
+                            <p>Użytkownik natychmiast straci dostęp do serwisu. Konto zostanie trwale usunięte z bazy danych.</p>
+                        </div>
+                    </div>
+
+                    <dl class="admin-summary">
+                        <div class="admin-summary__item">
+                            <dt>Użytkownik</dt>
+                            <dd>
+                                <strong><?php echo e($deleteUserUsername); ?></strong>
+                                <span class="admin-cell-sub">ID: #<?php echo $deleteUserAccountId; ?></span>
+                            </dd>
+                        </div>
+                        <div class="admin-summary__item">
+                            <dt>E-mail</dt>
+                            <dd><strong><?php echo e($deleteUserEmail); ?></strong></dd>
+                        </div>
+                        <div class="admin-summary__item">
+                            <dt>Rola</dt>
+                            <dd>
+                                <span class="role-badge <?php echo e($deleteUserRoleClass); ?>">
+                                    <?php echo e($deleteUserRoleLabel); ?>
+                                </span>
+                            </dd>
+                        </div>
+                        <div class="admin-summary__item">
+                            <dt>Powiązane zgłoszenia</dt>
+                            <dd>
+                                <strong><?php echo $deleteUserAppts; ?></strong>
+                                <span class="admin-cell-sub">pozostaną w bazie jako zgłoszenia gościa</span>
+                            </dd>
+                        </div>
+                        <div class="admin-summary__item">
+                            <dt>Dołączył</dt>
+                            <dd><strong><?php echo e(adminFormatDate((string)$userDeleteRecord["created_at"])); ?></strong></dd>
+                        </div>
+                        <div class="admin-summary__item admin-summary__item--wide">
+                            <dt>Co się stanie ze zgłoszeniami?</dt>
+                            <dd>
+                                <p class="admin-summary__text">
+                                    Zgłoszenia nie zostaną usunięte — klucz obcy <code>ON DELETE SET NULL</code> sprawi,
+                                    że staną się zgłoszeniami gościa i nadal będą widoczne na liście zgłoszeń.
+                                </p>
+                            </dd>
+                        </div>
+                    </dl>
+
+                    <form method="post" action="admin.php" class="admin-confirm__actions">
+                        <input type="hidden" name="form" value="user-delete">
+                        <input type="hidden" name="id" value="<?php echo $deleteUserAccountId; ?>">
+                        <?php echo csrfField(); ?>
+                        <button type="submit" class="admin-btn admin-btn--danger">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="M4 7h16"/>
+                                <path d="M9 7V4h6v3"/>
+                                <path d="M6 7l1 13h10l1-13"/>
+                                <path d="M10 11v6M14 11v6"/>
+                            </svg>
+                            Tak, usuń konto
+                        </button>
+                        <a href="admin.php#uzytkownicy" class="admin-btn admin-btn--secondary">Anuluj</a>
+                    </form>
+                </section>
+
+            <?php elseif ($view === "user-notfound"): ?>
+                <div class="admin-page-head">
+                    <div>
+                        <p class="admin-eyebrow">Użytkownicy</p>
+                        <h1>Nie znaleziono użytkownika</h1>
+                        <p>Wskazane konto nie istnieje lub zostało już usunięte.</p>
+                    </div>
+                </div>
+
+                <section class="admin-card">
+                    <div class="admin-empty">
+                        <span class="admin-empty__icon" aria-hidden="true">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                                <circle cx="11" cy="11" r="7"/>
+                                <path d="m20 20-3.5-3.5"/>
+                            </svg>
+                        </span>
+                        <h3>Brak takiego użytkownika</h3>
+                        <p>Sprawdź, czy wybrane konto nie zostało w międzyczasie usunięte, i wróć do listy.</p>
+                        <a href="admin.php#uzytkownicy" class="admin-btn admin-btn--primary">Wróć do listy użytkowników</a>
+                    </div>
                 </section>
 
             <?php else: ?>

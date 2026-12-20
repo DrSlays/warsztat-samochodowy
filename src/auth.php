@@ -1,20 +1,115 @@
 <?php
 
 require_once __DIR__ . "/db.php";
+require_once __DIR__ . "/security.php";
+
+
+function isLoggedIn(): bool {
+    return isset($_SESSION["user_id"]) && (int)$_SESSION["user_id"] > 0;
+}
+
+
+function isAdmin(): bool {
+    return isLoggedIn() && ($_SESSION["role"] ?? "") === "admin";
+}
+
+
+function clearAuthSession(): void {
+    unset($_SESSION["user_id"], $_SESSION["username"], $_SESSION["role"]);
+
+    if (session_status() === PHP_SESSION_ACTIVE) {
+        session_regenerate_id(true);
+    }
+}
 
 /**
- * Читает всех пользователей из базы данных.
- * Возвращает массив пользователей.
+ * Kończy sesję i przekierowuje użytkownika.
  */
+function logoutUser(string $redirect = "index.php"): void {
+    destroySession();
+    header("Location: " . $redirect);
+    exit;
+}
+
+
+function requireLogin(string $loginUrl = "login.php"): void {
+    if (!isLoggedIn()) {
+        header("Location: " . $loginUrl);
+        exit;
+    }
+
+    $user = findUserById((int)$_SESSION["user_id"]);
+
+    if ($user === null) {
+        clearAuthSession();
+        setFlash("error", "Twoje konto zostało usunięte. Zaloguj się ponownie.");
+        header("Location: " . $loginUrl);
+        exit;
+    }
+
+    // Rola i nazwa zawsze odpowiadają stanowi w bazie danych
+    $_SESSION["username"] = (string)$user["username"];
+    $_SESSION["role"]     = (string)$user["role"];
+}
+
+/**
+ * Wymaga roli administratora.
+ */
+function requireAdmin(): void {
+    requireLogin();
+
+    if (!isAdmin()) {
+        setFlash("error", "Brak uprawnień do panelu administratora.");
+        header("Location: panel.php");
+        exit;
+    }
+}
+
+/**
+ * Strona tylko dla gości.
+ */
+function requireGuest(string $redirect = "index.php"): void {
+    if (isLoggedIn()) {
+        header("Location: " . $redirect);
+        exit;
+    }
+}
+
+
+function currentUser(): ?array {
+    if (!isLoggedIn()) {
+        return null;
+    }
+
+    return findUserById((int)$_SESSION["user_id"]);
+}
+
+
+
 function readUsers(): array {
     $stmt = getDb()->query("SELECT id, username, email, password_hash, role, created_at FROM users ORDER BY id");
     return $stmt->fetchAll();
 }
 
-/**
- * Ищет пользователя по логину (без учёта регистра).
- * Возвращает массив пользователя или null.
- */
+
+function findUserById(int $id): ?array {
+    if ($id <= 0) {
+        return null;
+    }
+
+    $stmt = getDb()->prepare(
+        "SELECT id, username, email, password_hash, role, created_at
+         FROM users
+         WHERE id = ?
+         LIMIT 1"
+    );
+    $stmt->execute([$id]);
+    $user = $stmt->fetch();
+
+    return $user === false ? null : $user;
+}
+
+
 function findUserByUsername(string $username): ?array {
     $stmt = getDb()->prepare(
         "SELECT id, username, email, password_hash, role, created_at
@@ -28,10 +123,7 @@ function findUserByUsername(string $username): ?array {
     return $user === false ? null : $user;
 }
 
-/**
- * Ищет пользователя по e-mail (без учёта регистра).
- * Возвращает массив пользователя или null.
- */
+
 function findUserByEmail(string $email): ?array {
     $stmt = getDb()->prepare(
         "SELECT id, username, email, password_hash, role, created_at
@@ -45,12 +137,7 @@ function findUserByEmail(string $email): ?array {
     return $user === false ? null : $user;
 }
 
-/**
- * Добавляет нового пользователя в базу данных.
- * Возвращает id созданного пользователя.
- * Бросает RuntimeException, если не удалось сохранить данные
- * или логин/e-mail уже заняты.
- */
+
 function addUser(string $username, string $email, string $passwordHash, string $role = "client"): int {
     $allowedRoles = ["client", "admin"];
     if (!in_array($role, $allowedRoles, true)) {

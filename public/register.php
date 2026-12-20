@@ -4,10 +4,8 @@ require_once __DIR__ . "/../src/auth.php";
 
 startSecureSession();
 
-if (isset($_SESSION["user_id"])) {
-    header("Location: index.php");
-    exit;
-}
+// Dostęp tylko dla gości
+requireGuest("index.php");
 
 $errors = [];
 

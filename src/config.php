@@ -69,3 +69,20 @@ define("DB_NAME",    envValue($env, "DB_NAME", "warsztat"));
 define("DB_USER",    envValue($env, "DB_USER"));
 define("DB_PASS",    envValue($env, "DB_PASS", ""));
 define("DB_CHARSET", envValue($env, "DB_CHARSET", "utf8mb4"));
+
+// ============================================================
+//  Tryb pracy aplikacji: APP_ENV=local (domyślnie) 
+// ============================================================
+$appEnvRaw = strtolower(envValue($env, "APP_ENV", "local"));
+$appEnv    = in_array($appEnvRaw, ["local", "production"], true) ? $appEnvRaw : "local";
+define("APP_ENV", $appEnv);
+
+if (APP_ENV === "production") {
+    ini_set("display_errors", "0");
+    ini_set("display_startup_errors", "0");
+    ini_set("log_errors", "1");
+    error_reporting(E_ALL);
+} else {
+    ini_set("display_errors", "1");
+    error_reporting(E_ALL);
+}

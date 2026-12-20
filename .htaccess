@@ -1,7 +1,31 @@
+# ============================================================
+#  AutoSerwis Kowalski — konfiguracja Apache (katalog projektu)
+#  Właściwy web-root to katalog public/ (DocumentRoot .../public).
+#  Ten plik chroni wrażliwe pliki, gdy projekt jest wystawiony
+#  z katalogu głównego (np. http://localhost/warsztat/).
+#  Reguły działają przy AllowOverride All.
+# ============================================================
+
 Options -Indexes
 
+# --- Pliki ukryte: .env, .git, .htaccess ---
 <FilesMatch "^\.">
     Require all denied
 </FilesMatch>
 
+# --- Zrzuty bazy, logi, dane, backupy, dokumentacja, skrypty ---
+<FilesMatch "(?i)\.(sql|log|jsonl|ini|bak|ps1|md|example|sha256)$">
+    Require all denied
+</FilesMatch>
+
 RedirectMatch 403 (?i)/\.git(/|$)
+
+# --- Wymuszenie HTTPS na produkcji ---
+# W konfiguracji VirtualHost dodaj: SetEnv FORCE_HTTPS 1
+# Lokalnie (XAMPP) zmienna nie jest ustawiona, więc przekierowania nie ma.
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    RewriteCond %{ENV:FORCE_HTTPS} =1
+    RewriteCond %{HTTPS} !=on
+    RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [R=301,L]
+</IfModule>

@@ -1,17 +1,20 @@
 <?php
 require_once __DIR__ . "/../src/security.php";
-require_once __DIR__ . "/../src/db.php";
+require_once __DIR__ . "/../src/auth.php";
+require_once __DIR__ . "/../src/users.php";
 
 startSecureSession();
 
-if (!isset($_SESSION["user_id"])) {
-    header("Location: login.php");
-    exit;
-}
+// Dostęp tylko dla zalogowanych.
+requireLogin();
 
-$username = $_SESSION["username"] ?? "użytkowniku";
-$role     = $_SESSION["role"]     ?? "client";
+$username = (string)($_SESSION["username"] ?? "użytkowniku");
+$role     = (string)($_SESSION["role"] ?? "client");
+$roleLabels = userRoleLabels();
+$roleLabel  = $roleLabels[$role] ?? $role;
 $userId   = (int)$_SESSION["user_id"];
+
+$flash = takeFlash();
 
 $appointments = [];
 $dbError = "";
@@ -43,7 +46,13 @@ require __DIR__ . "/../src/header.php";
         <section>
             <h2>Witaj, <?php echo htmlspecialchars($username); ?>!</h2>
             <p>Jesteś zalogowany jako <strong><?php echo htmlspecialchars($username); ?></strong>
-               (rola: <?php echo htmlspecialchars($role); ?>).</p>
+               (rola: <?php echo htmlspecialchars($roleLabel); ?>).</p>
+
+            <?php if ($flash !== null): ?>
+                <p class="<?php echo $flash["type"] === "error" ? "error" : "success-message visible"; ?>" role="<?php echo $flash["type"] === "error" ? "alert" : "status"; ?>" style="margin-bottom: 15px;">
+                    <?php echo htmlspecialchars($flash["message"]); ?>
+                </p>
+            <?php endif; ?>
 
             <?php if ($role === "admin"): ?>
                 <p style="margin-bottom: 18px;">

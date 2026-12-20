@@ -4,12 +4,14 @@ require_once __DIR__ . "/../src/auth.php";
 
 startSecureSession();
 
-if (isset($_SESSION["user_id"])) {
-    // Zalogowany administrator wraca do swojego panelu, klient na stronę główną
-    $redirect = ($_SESSION["role"] ?? "client") === "admin" ? "admin.php" : "index.php";
-    header("Location: " . $redirect);
+if (isLoggedIn()) {
+
+    header("Location: " . (isAdmin() ? "admin.php" : "index.php"));
     exit;
 }
+
+// Komunikaty jednorazowe
+$flash = takeFlash();
 
 $errors   = [];
 $username = "";
@@ -67,6 +69,12 @@ require __DIR__ . "/../src/header.php";
 ?>
         <section>
             <h2>Logowanie</h2>
+
+            <?php if ($flash !== null): ?>
+                <p class="<?php echo $flash["type"] === "error" ? "error" : "success-message visible"; ?>" role="<?php echo $flash["type"] === "error" ? "alert" : "status"; ?>" style="font-size: 15px; margin-bottom: 15px;">
+                    <?php echo e($flash["message"]); ?>
+                </p>
+            <?php endif; ?>
 
             <?php if (isset($errors["form"])): ?>
                 <p class="error" style="font-size: 15px; margin-bottom: 15px;">
